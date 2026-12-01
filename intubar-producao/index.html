@@ -538,9 +538,9 @@ function psValidate(p,lessonId){
  if(!p||p.schema!==PS_SCHEMA||p.lesson_id!==lessonId||!Array.isArray(p.clips)||p.clips.length>500||!Array.isArray(p.sources)||p.sources.length>500)throw Error('Plano inválido ou de outra aula.');
  if(!['ensaio','gravacao'].includes(p.mode)||typeof p.session_id!=='string'||!BD_SID_RE.test(p.session_id))throw Error('Sessão inválida.');
  const ids=new Set(),sources=new Map();
- for(const s of p.sources){if(typeof s.id!=='string'||sources.has(s.id)||typeof s.file!=='string'||!s.file||!psNumber(s.duration)||s.duration<=0)throw Error('Fonte inválida.');sources.set(s.id,s)}
- for(const c of p.clips){const s=sources.get(c.source);if(!s||typeof c.id!=='string'||ids.has(c.id)||!psNumber(c.start)||!psNumber(c.end)||c.start<0||c.end<=c.start||c.end>s.duration+.001)throw Error('Corte fora dos limites da fonte.');ids.add(c.id)}
- return p
+ for(const s of p.sources){if(!s||typeof s.id!=='string'||!s.id||sources.has(s.id)||typeof s.file!=='string'||!s.file||!psNumber(s.duration)||s.duration<=0)throw Error('Fonte inválida.');if(!Array.isArray(s.marks))s.marks=[];if(!Array.isArray(s.scenes))s.scenes=[];s.status=typeof s.status==='string'?s.status:'não informado';sources.set(s.id,s)}
+ for(const c of p.clips){if(!c||typeof c!=='object')throw Error('Trecho inválido.');const s=sources.get(c.source);if(!s||typeof c.id!=='string'||ids.has(c.id)||!psNumber(c.start)||!psNumber(c.end)||c.start<0||c.end<=c.start||c.end>s.duration+.001)throw Error('Corte fora dos limites da fonte.');ids.add(c.id)}
+ if(p.manifest_sha256!=null&&(typeof p.manifest_sha256!=='string'||! /^[0-9a-f]{64}$/i.test(p.manifest_sha256)))throw Error('Hash de manifesto inválido.');if(typeof p.notes!=='string')p.notes='';if(!p.audio||typeof p.audio.normalize!=='boolean')p.audio={normalize:true};return p
 }
 function psTotal(p){return p.clips.reduce((n,c)=>n+c.end-c.start,0)}
 function psClock(n){n=Math.max(0,Number(n)||0);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0')+'.'+String(Math.floor(n%1*10))}
