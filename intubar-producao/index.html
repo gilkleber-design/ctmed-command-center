@@ -235,7 +235,7 @@ async function exportScene(s,last){const m=last.manifest||{},ls=m.local_store;co
  if(up.length&&pre){lines.push('NO STUDIO (prévia leve):');for(const f of up){const r=await db.storage.from('intubar-studio-private').createSignedUrl(pre+'/'+f,3600);lines.push(f+'  '+(r.data?.signedUrl||('erro: '+r.error?.message)))}}lines.push('','manifest:',JSON.stringify(m,null,1));
  const blob=new Blob([lines.join('\n')],{type:'text/plain'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=s.code+'-render'+last.asset.version+'-entregaveis.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 /* ---- fim do patch Cenas ---- */
-/* ---- intubAR · Broadcast Director + CT-MED Remote · Fase 2 · 2026-12-01 ----
+/* ---- intubAR · Broadcast Director + CT-MED Remote · Fase 2 · v3.1 2026-12-01 ----
    Custo zero: o Mac de produção (serviço local 127.0.0.1:47615) é a autoridade de execução; o Supabase guarda só o espelho
    das sessões/takes e o pareamento; o controle remoto fala com a janela do Director por um canal Realtime PRIVADO.
    Nada aqui aprova conteúdo científico, aprova renders ou publica. */
@@ -385,7 +385,7 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
   if(st.status!=='aberta')top.append(make('span','SESSÃO ENCERRADA','bd-pill bad'))}
  function drawLeft(){left.replaceChildren();left.append(make('div','Sequência','bd-h'));(st.scenes||[]).forEach((s,i)=>{const b=make('button','','bd-scn'+(i===st.scene_index?' cur':''));
   b.append(make('span',(i+1)+'. '+s.code),make('small',s.title||''),make('small',BD_COMP[s.composition]+(s.status!=='ok'?' · '+s.status:'')));b.onclick=()=>cmd('goto',{index:i});b.disabled=st.status!=='aberta';left.append(b)})}
- function drawRight(){right.replaceChildren();const sc=st.scene||{},open=st.status==='aberta';
+ function drawRight(){const keep=right.scrollTop;right.replaceChildren();const sc=st.scene||{},open=st.status==='aberta';
   right.append(make('div','Cena atual','bd-h'),make('p',sc.code+' · '+(sc.title||''),'bd-title'),make('p',BD_COMP[st.composition]+(st.composition_auto?' (automática)':' (manual)')+(sc.status!=='ok'?' · '+sc.status.toUpperCase():''),'bd-muted'));
   if((sc.problems||[]).length)right.append(make('p',sc.problems.join(' · '),'bd-muted'));
   const nav=make('div','','bd-btns');right.append(nav);B(nav,'◀ Voltar',()=>cmd('prev'),'', '← / PageUp');B(nav,'Repetir',()=>cmd('repeat'),'','R');B(nav,'Avançar ▶',()=>cmd('next'),'pri','→ / PageDown');
@@ -406,11 +406,12 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
   B(out,'Teleprompter (2º monitor)',()=>bdOpen('prompter',sid));B(out,'Apresentação limpa',()=>{const w=window.open(st.out_url+'?camada=completa','ctmed-saida-'+sid,'popup,width=540,height=960');if(w)w.opener=null});
   right.append(make('div','OBS','bd-h'));const o=info?.obs||{};right.append(make('p',o.conectado?['OBS '+(o.versao_obs||''),o.montado?'perfil CTMED ativo':'fora do perfil CTMED (use Preparar OBS)',o.fps!=null&&o.fps+' fps',o.cpu!=null&&'CPU '+o.cpu+'%',o.quadros_perdidos_saida!=null&&'quadros perdidos '+o.quadros_perdidos_render+'/'+o.quadros_perdidos_saida].filter(Boolean).join(' · '):'OBS não conectado ('+(o.detalhe||'abra o OBS')+')','bd-muted'));
   const ob=make('div','','bd-btns');right.append(ob);const pb=B(ob,'Preparar OBS',async()=>{if(!confirm('O OBS será fechado e reaberto no perfil e na coleção "CTMED intubAR" (seus perfis e coleções ficam intactos). Continuar?'))return;alertMsg('Preparando o OBS… (até 1 min)');const r=await cmd('obs_preparar');if(r)alertMsg('OBS pronto no perfil CTMED.')});pb.disabled=!open||!o.conectado||st.recording.active;
-  right.append(make('div','Controle remoto','bd-h'));right.append(remotePanel());
+  right.append(make('div','Controle remoto','bd-h'));const rbx=make('div');rbx.id='bd-remote-box';rbx.append(remotePanel());right.append(rbx);
   right.append(make('div','Takes','bd-h'));if(!(st.takes||[]).length)right.append(make('p','Nenhum take nesta sessão.','bd-muted'));
   for(const t of st.takes||[])right.append(make('p',t.id+' · '+t.status+(t.duration_s?' · '+Math.round(t.duration_s)+' s':'')+' · '+(t.marks||[]).length+' marca(s) · '+(t.scenes||[]).length+' troca(s) de cena','bd-muted'));
   right.append(make('div','Sessão','bd-h'),make('p',st.session_id+' · manifesto '+st.manifest_sha256.slice(0,12)+'… (imutável)','bd-muted'));
-  if(open){const cl=make('div','','bd-btns');right.append(cl);B(cl,'Encerrar sessão',async()=>{if(!confirm('Encerrar esta sessão? O OBS volta ao perfil anterior. Takes e manifesto ficam preservados.'))return;await cmd('close');mirror(true)})}}
+  if(open){const cl=make('div','','bd-btns');right.append(cl);B(cl,'Encerrar sessão',async()=>{if(!confirm('Encerrar esta sessão? O OBS volta ao perfil anterior. Takes e manifesto ficam preservados.'))return;await cmd('close',null,true);mirror(true)})}right.scrollTop=keep}
+ function drawRemote(){const rb=document.getElementById('bd-remote-box');if(rb)rb.replaceChildren(remotePanel());else drawRight()}
  function remotePanel(){const box=make('div');if(st.status!=='aberta'){box.append(make('p','Sessão encerrada.','bd-muted'));return box}
   box.append(make('p','Mantenha esta janela aberta: ela é a ponte entre o celular/tablet e o Mac.','bd-muted'));
   const act=Object.entries(st.pairings||{});for(const [id,p] of act){const r=make('div','','bd-btns');r.append(make('span','✓ '+(p.device||'controle')+' · até '+new Date(p.expires_at*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),'bd-pill ok'));B(r,'Revogar',()=>revoke(id));box.append(r)}
@@ -420,14 +421,14 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
  async function newQr(){const r=checkResult(await db.rpc('intubar_remote_pair_create',{p_session_id:sid}));
   if(!window.qrcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=BD_QR_LIB;s.onload=ok;s.onerror=()=>no(Error('Não consegui carregar o gerador de QR.'));document.head.append(s)});
   const url=location.origin+location.pathname+'?bd=remote&s='+sid+'&c='+r.code,q=window.qrcode(0,'M');q.addData(url);q.make();qr={...r,svg:q.createSvgTag({cellSize:6,margin:2,scalable:true})};
-  clearInterval(qrTimer);qrTimer=setInterval(async()=>{await loadPend();if(!qr||Date.parse(qr.code_expires_at)<Date.now()-5000){clearInterval(qrTimer);qr=null}drawRight()},3000);drawRight()}
+  clearInterval(qrTimer);qrTimer=setInterval(async()=>{await loadPend();if(!qr||Date.parse(qr.code_expires_at)<Date.now()-5000){clearInterval(qrTimer);qr=null}drawRemote()},3000);drawRemote()}
  async function loadPend(){const r=await db.from('intubar_remote_pairings').select('id,device,claimed_by,claimed_at,approved_at,revoked_at').eq('session_id',sid).not('claimed_at','is',null).is('approved_at',null).is('revoked_at',null);
   if(!r.error){const had=pend.length;pend=r.data;if(pend.length&&!had){qr=null;clearInterval(qrTimer)}}}
  async function approve(p){const exp=checkResult(await db.rpc('intubar_remote_pair_approve',{p_pairing_id:p.id,p_minutes:180}));
   const s2=await bdCall('/director/s/'+sid+'/pairing','POST',{pairing_id:p.id,device:p.device||'controle',expires_at:Date.parse(exp)/1000,actor});pend=pend.filter(x=>x.id!==p.id);apply(s2,true);
   send('pairing',{pairing_id:p.id,status:'aprovado'});alertMsg('Controle remoto aprovado por 3 h.')}
  async function revoke(id){await db.rpc('intubar_remote_pair_revoke',{p_pairing_id:id});try{apply(await bdCall('/director/s/'+sid+'/pairing','POST',{pairing_id:id,revoke:true,actor}),true)}catch(e){}
-  pend=pend.filter(x=>x.id!==id);send('pairing',{pairing_id:id,status:'revogado'});alertMsg('Acesso revogado.');drawRight()}
+  pend=pend.filter(x=>x.id!==id);send('pairing',{pairing_id:id,status:'revogado'});alertMsg('Acesso revogado.');drawRemote()}
  function send(event,payload){if(ch&&chOk)ch.send({type:'broadcast',event,payload}).catch(()=>{})}
  function beat(){if(st){send('state',bdRemoteState(st,info));lastBeat=Date.now()}}
  async function mirror(force){if(!st||(!force&&Date.now()-lastMir<3000))return;lastMir=Date.now();
@@ -450,7 +451,7 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
  try{apply(await bdCall('/director/s/'+sid+'/state'))}catch(e){stage.append(make('p',e.message+' Abra o Director pelo Studio no computador de produção.','bd-title'));return}
  try{info=await bdCall('/director/info');drawTop();drawRight()}catch(e){}
  await bdMirrorCreate(st);
- try{ch=await bdChannel(sid,'director');ch.on('broadcast',{event:'cmd'},onCmd).on('broadcast',{event:'hello'},async m=>{beat();const id=m.payload?.pairing_id;if(id&&!st.pairings?.[id]){await loadPend();drawRight()}})
+ try{ch=await bdChannel(sid,'director');ch.on('broadcast',{event:'cmd'},onCmd).on('broadcast',{event:'hello'},async m=>{beat();const id=m.payload?.pairing_id;if(id&&!st.pairings?.[id]){await loadPend();drawRemote()}})
   .subscribe(async s=>{chOk=s==='SUBSCRIBED';if(chOk){await ch.track({role:'director',at:Date.now()});beat()}drawTop()})}catch(e){console.warn('canal remoto',e)}
  setInterval(async()=>{try{const s=await bdCall('/director/s/'+sid+'/state');warned=false;apply(s);if(st.recording.active){const r=document.getElementById('bd-rec');if(r)r.textContent='● REC '+st.recording.take+' · '+bdClock(st.recording.started_at)}}
   catch(e){if(!warned){warned=true;alertMsg('Serviço local sem resposta: a gravação no OBS continua; verifique o Mac.',true)}}},700);
