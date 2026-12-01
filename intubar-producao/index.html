@@ -136,7 +136,7 @@ if(!l){e.append(make('h2',m.title));let title=field(e,'Título do módulo',m.tit
 
 if(currentPage==='work')rememberWork(l,studioTab);const hero=make('section','','lesson-hero');hero.append(make('div',(courses.find(c=>c.id===activeCourse)?.name||'Curso')+' / '+m.title,'section-kicker'));const heading=make('div','','lesson-title');heading.append(make('h2',l.title),make('span',approved(l)?'Consenso aprovado':'Consenso pendente','approval-chip'+(approved(l)?' ok':'')));hero.append(heading);const meta=make('div','','lesson-meta');const ml=lessons.filter(x=>x.module_id===m.id);for(const [ico,txt] of [['book','Posição '+(ml.indexOf(l)+1)+' de '+ml.length],['video','Apresentador: '+({gil:'Gil',diego:'Diego',ambos:'Gil e Diego'}[l.presenter]||'Não definido')],['clock',nice(l.status)]]){const chip=make('span');chip.append(glyph(ico),make('span',txt));meta.append(chip)}hero.append(meta);const pr=make('div','','lesson-progress'),n=Number(approved(l))+productionStages.filter(([k])=>done(l,k)).length;pr.append(make('span','Progresso da aula'),make('strong',n+' / 7 etapas concluídas'));bar(pr,n/7*100);hero.append(pr);e.append(hero);
 const nav=make('div','','studio-tabs');for(const tab of ['Discussão','Conteúdo','Storyboard','Gravação','Edição','Qualidade','Publicação','Arquivos']){const b=make('button','',studioTab===tab?'active':'');b.append(glyph(({Discussão:'message',Conteúdo:'book',Storyboard:'slide',Gravação:'video',Edição:'spark',Qualidade:'check',Upload:'upload',Publicação:'check',Arquivos:'folder'})[tab]||'arrow'),make('span',tab));b.onclick=()=>{studioTab=tab;renderEditor();window.scrollTo(0,0)};nav.append(b)}e.append(nav);const intro=make('div','','tab-intro');const tabInfo=({Discussão:['Revisão científica','Consolide o roteiro e acompanhe as aprovações dos professores.'],Conteúdo:['Conteúdo da aula','Organize os objetivos, o roteiro e as referências.'],Storyboard:['Storyboard audiovisual','Cenas, roteiro, slides, revisão visual e versões em um só lugar.'],Gravação:['Preparação da gravação','Organize a sessão, o teleprompter e os takes.'],Edição:['Pós-produção','Acompanhe a montagem e os entregáveis.'],Qualidade:['Controle de qualidade','Confira os requisitos científicos e audiovisuais.'],Publicação:['Publicação da aula','Organize o upload, as aprovações finais e a liberação aos alunos.'],Arquivos:['Biblioteca da aula','Consulte os materiais e versões vinculados.']})[studioTab];if(tabInfo){intro.append(make('h3',tabInfo[0]),make('p',tabInfo[1]));e.append(intro)}
-if(studioTab==='Storyboard'){renderStoryboard(e,l);return}if(studioTab==='Publicação'){renderRelease(e,l);return}if(studioTab==='Discussão'){renderReview(e,l);return}if(studioTab!=='Conteúdo'){renderProduction(e,l);return}
+if(studioTab==='Storyboard'){renderStoryboard(e,l);return}if(studioTab==='Publicação'){renderRelease(e,l);return}if(studioTab==='Discussão'){renderReview(e,l);return}if(studioTab==='Gravação')bdCard(e,l);if(studioTab!=='Conteúdo'){renderProduction(e,l);return}
 let c=make('section','','panel');e.append(c);let title=field(c,'Título',l.title),objective=field(c,'Objetivo da aula',l.objective,'textarea'),script=field(c,'Roteiro original',l.script,'textarea'),notes=field(c,'Notas técnicas',l.technical_notes,'textarea'),assets=field(c,'Links de materiais',l.asset_links,'textarea'),speaker=choose(c,'Apresentador',l.presenter,[['ambos','Gil e Diego'],['gil','Gil'],['diego','Diego']]);script.readOnly=!!(l.discussion||l.consensus_script);script.style.minHeight='320px';btn(c,'Salvar conteúdo',async()=>{if(!title.value.trim())throw Error('Informe o título.');checkResult(await db.from('intubar_lessons').update({title:title.value.trim(),objective:objective.value,script:script.value,technical_notes:notes.value,asset_links:assets.value,presenter:speaker.value}).eq('id',l.id));await reload();alertMsg('Conteúdo salvo.')},'primary')}
 /* ---- intubAR Studio · Cenas e fila de renderização (Glass Broadcast) · patch v2.1 2026-12-01 (custo zero: computadores, limites, arquivos locais, interruptor da produção) ---- */
 let scenes=[],sceneVersions=[],renderJobs=[],sceneAssets=[],workerStatus=[],workersAll=[],renderUsage=null,renderCfg=null,renderEnabled=false,sceneOpen=null,rtStarted=false,showWorkers=false;
@@ -235,6 +235,300 @@ async function exportScene(s,last){const m=last.manifest||{},ls=m.local_store;co
  if(up.length&&pre){lines.push('NO STUDIO (prévia leve):');for(const f of up){const r=await db.storage.from('intubar-studio-private').createSignedUrl(pre+'/'+f,3600);lines.push(f+'  '+(r.data?.signedUrl||('erro: '+r.error?.message)))}}lines.push('','manifest:',JSON.stringify(m,null,1));
  const blob=new Blob([lines.join('\n')],{type:'text/plain'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=s.code+'-render'+last.asset.version+'-entregaveis.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 /* ---- fim do patch Cenas ---- */
+/* ---- intubAR · Broadcast Director + CT-MED Remote · Fase 2 · 2026-12-01 ----
+   Custo zero: o Mac de produção (serviço local 127.0.0.1:47615) é a autoridade de execução; o Supabase guarda só o espelho
+   das sessões/takes e o pareamento; o controle remoto fala com a janela do Director por um canal Realtime PRIVADO.
+   Nada aqui aprova conteúdo científico, aprova renders ou publica. */
+const BD_Q=new URLSearchParams(location.search),BD_VIEW=BD_Q.get('bd'),BD_SID=BD_Q.get('s')||'',BD_SID_RE=/^[0-9]{8}-[0-9]{4}-[0-9a-f]{6}$/;
+const BD_REMOTE_OK=['goto','next','prev','repeat','reveal_mode','reveal_next','reveal_prev','reveal_all','composition','prompter','mark','record_start','record_stop'];
+const BD_COMP={A:'Professor sozinho',B:'Slide em tela cheia',C:'Professor integrado'};
+const BD_QR_LIB='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+let bdInfo={reach:null,data:null,sessions:[],mirror:[],check:null,t:0,lessonId:null,busy:false,showSessions:false};
+async function bdCall(path,method,body,timeout){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout||(method==='POST'?90000:4000));
+ try{const r=await fetch(PROD_URL+path,{method:method||'GET',headers:{'X-CTMED':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:c.signal});
+  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(d.erro||(d.bloqueios?'Bloqueado: '+d.bloqueios.length+' pendência(s)':'HTTP '+r.status));e.status=r.status;e.data=d;throw e}return d}
+ catch(e){if(e.name==='AbortError')throw Error('O serviço local do Mac não respondeu.');if(e instanceof TypeError)throw Error('Serviço local do Mac fora de alcance (só funciona no computador de produção).');throw e}
+ finally{clearTimeout(t)}}
+function bdCss(){if(document.getElementById('bd-css'))return;const s=document.createElement('style');s.id='bd-css';s.textContent=`
+.bd-card .bd-report{margin-top:10px;display:grid;gap:6px}.bd-card .bd-row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.bd-tag{font:600 11px/1 system-ui;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:999px;border:1px solid var(--line)}
+.bd-tag.ok{color:#80cfac;border-color:#2f6b52}.bd-tag.warn{color:#ffb36b;border-color:#7a4a1c}.bd-tag.bad{color:#ff9b9b;border-color:#7a2b2b}
+.bd-view{position:fixed;inset:0;background:radial-gradient(circle at 12% 0,#173a5c 0,transparent 42%),radial-gradient(circle at 100% 100%,#3a2410 0,transparent 38%),#070d17;color:#f4f7fb;font:15px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden}
+.bd-view button{font:600 15px/1.2 system-ui;color:#f4f7fb;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;cursor:pointer;transition:background .15s,transform .05s}
+.bd-view button:hover{background:rgba(255,255,255,.12)}.bd-view button:active{transform:scale(.98)}.bd-view button:disabled{opacity:.38;cursor:not-allowed}
+.bd-view button.pri{background:linear-gradient(180deg,#ff9a45,#f07a1e);border-color:#ffb06a;color:#1b0e02}.bd-view button.rec{background:linear-gradient(180deg,#e5484d,#b4232a);border-color:#ff7a7e}
+.bd-view button.on{outline:2px solid #ff8c32;background:rgba(255,140,50,.18)}
+.bd-top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(7,13,23,.7);backdrop-filter:blur(8px)}
+.bd-brand{font:800 15px/1 system-ui;letter-spacing:.08em}.bd-brand b{color:#ff8c32}.bd-sp{flex:1}
+.bd-pill{font:600 12px/1 system-ui;padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.bd-pill.ok{color:#9be3c1;border-color:#2f6b52}.bd-pill.bad{color:#ffb0b0;border-color:#7a2b2b}.bd-pill.warn{color:#ffc58f;border-color:#7a4a1c}
+.bd-pill.recon{background:#b4232a;border-color:#ff7a7e;color:#fff;animation:bdp 1.2s infinite}@keyframes bdp{50%{opacity:.55}}
+.bd-grid{display:grid;grid-template-columns:250px minmax(0,1fr) 400px;gap:14px;padding:14px;height:calc(100vh - 58px);box-sizing:border-box}
+.bd-col{min-height:0;overflow:auto;background:rgba(16,29,48,.62);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px}
+.bd-scn{display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px!important;border-radius:12px!important}
+.bd-scn small{display:block;color:#a4b5ca;font-weight:500}.bd-scn.cur{border-color:#ff8c32!important;background:rgba(255,140,50,.14)!important}
+.bd-stage{display:flex;align-items:center;justify-content:center;position:relative;background:#03070d;border-radius:18px;border:1px solid rgba(255,255,255,.08);overflow:hidden;min-height:0}
+.bd-frame{position:absolute;left:50%;top:50%;width:1080px;height:1920px;border:0;transform-origin:center;pointer-events:none;background:#000}
+.bd-h{font:700 12px/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#ff8c32;margin:14px 0 8px}.bd-h:first-child{margin-top:2px}
+.bd-title{font:700 20px/1.25 system-ui;margin:0 0 4px}.bd-view .bd-title{color:#f4f7fb}.bd-muted{color:#a4b5ca}.bd-text{white-space:pre-wrap;background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin:0}
+.bd-btns{display:flex;flex-wrap:wrap;gap:8px}.bd-btns button{flex:1 1 auto}
+.bd-notice{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(680px,92vw);padding:10px 16px;border-radius:12px;background:#101d30;border:1px solid #273c54;z-index:9;font-weight:600}
+.bd-notice:empty{display:none}
+.bd-qr{background:#fff;border-radius:14px;padding:10px;display:inline-block}.bd-qr svg{display:block;width:220px;height:220px}
+.bd-code{font:800 30px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#ffb06a}
+.bd-prompter{position:fixed;inset:0;background:#000;color:#fff;overflow:hidden}.bd-pscroll{position:absolute;inset:0;overflow:hidden}
+.bd-ptext{padding:45vh 8vw 80vh;font-weight:600;line-height:1.38}.bd-pblock{margin:0 0 1.4em;opacity:.45;transition:opacity .3s}.bd-pblock.cur{opacity:1}
+.bd-pblock h4{font:700 .42em/1.2 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#ff8c32;margin:0 0 .5em}
+.bd-pline{position:fixed;left:0;right:0;top:38vh;height:0;border-top:2px solid rgba(255,140,50,.55);pointer-events:none}
+.bd-pbar{position:fixed;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:8px 14px;background:rgba(0,0,0,.72);font:600 13px/1 system-ui;transition:opacity .4s}
+.bd-prompter.idle .bd-pbar{opacity:0}
+.bd-remote{overflow:auto}.bd-rwrap{max-width:720px;margin:0 auto;padding:12px 14px 40px}
+.bd-rcard{background:rgba(16,29,48,.72);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:14px;margin:0 0 12px}
+.bd-big{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bd-big button{min-height:86px;font-size:20px;border-radius:18px}
+.bd-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bd-seg button{min-height:56px}
+.bd-g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bd-g3 button{min-height:56px}
+.bd-recbtn{width:100%;min-height:76px;font-size:20px!important;border-radius:18px!important}
+.bd-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5484d;margin-right:6px}.bd-dot.ok{background:#59d39a}
+@media (max-width:1100px){.bd-grid{grid-template-columns:200px minmax(0,1fr) 340px}}
+`;document.head.append(s)}
+const bdLessonScenes=l=>scenes.filter(s=>s.lesson_id===l.id&&s.status!=='arquivada').sort((a,b)=>a.position-b.position);
+function bdPayload(l,mode,dry){const ls=bdLessonScenes(l);if(!ls.length)throw Error('Aula sem cenas no storyboard.');
+ const m=allModules.find(x=>x.id===l.module_id),c=courses.find(x=>x.id===m?.course_id),code=(ls[0].code||'').replace(/-S[0-9]+[A-Z]?$/,'');
+ return {mode,dry_run:!!dry,actor,visual_version:renderCfg?.visual_version||null,
+  lesson:{id:l.id,code,title:l.title,course:c?.name||'Curso',module:code.split('-')[0]||'M',module_title:m?.title||'',
+   consensus_status:approved(l)?'aprovado':(l.consensus_gil_approved_at||l.consensus_diego_approved_at)?'pendente_parcial':'pendente'},
+  scenes:ls.map(s=>{const v=verOf(s),as=assetsOf(s),pick=as.find(x=>x.scene_version===s.current_version&&!x.stale)||as[0],mf=pick?.manifest||{};
+   return {id:s.id,code:s.code,position:s.position,version:s.current_version,spec:v?.spec||{},
+    render:pick?{asset_id:pick.asset_id,render_version:pick.asset.version,job_id:pick.job_id,scene_version:pick.scene_version,stale:!!pick.stale,
+     approved_gil:!!pick.asset.gil_approved_at,approved_diego:!!pick.asset.diego_approved_at,local_path:mf.local_store?.path||null,files:mf.files||{},computer:mf.worker||null}:null}})}}
+async function bdRefresh(l){if(bdInfo.busy)return;bdInfo.busy=true;const before=JSON.stringify([bdInfo.reach,bdInfo.sessions.length,bdInfo.mirror.length]);
+ try{const [i,s]=await Promise.all([bdCall('/director/info'),bdCall('/director/sessions?lesson='+encodeURIComponent(l.id))]);bdInfo.reach=true;bdInfo.data=i;bdInfo.sessions=s}
+ catch(e){bdInfo.reach=false;bdInfo.sessions=[]}
+ try{bdInfo.mirror=checkResult(await db.from('intubar_broadcast_sessions').select('*,intubar_broadcast_takes(*)').eq('lesson_id',l.id).order('created_at',{ascending:false}).limit(20))}catch(e){bdInfo.mirror=[]}
+ bdInfo.t=Date.now();bdInfo.lessonId=l.id;bdInfo.busy=false;
+ if(JSON.stringify([bdInfo.reach,bdInfo.sessions.length,bdInfo.mirror.length])!==before&&currentPage==='work'&&studioTab==='Gravação'&&selectedLesson===l.id)renderEditor()}
+function bdOpen(view,sid,w){const u=location.pathname+'?bd='+view+'&s='+encodeURIComponent(sid);const name='ctmed-'+view+'-'+sid;
+ if(w&&!w.closed){w.location.href=u;w.focus();return w}return window.open(u,name,view==='prompter'?'popup,width=1280,height=800':'')}
+async function bdMirrorCreate(st){const r=await db.from('intubar_broadcast_sessions').insert({id:st.session_id,lesson_id:st.lesson.id,lesson_code:st.lesson.code,mode:st.mode,computer:bdInfo.data?.computador||'ctmed-studio-master',
+  manifest_sha256:st.manifest_sha256,status:st.status,state_version:st.state_version,scene_index:st.scene_index,scene_count:st.scene_count,recording:!!st.recording.active,created_by:actor});
+ if(r.error&&r.error.code!=='23505')console.warn('espelho da sessão',r.error)}
+function bdCard(e,l){bdCss();const c=make('div','','studio-card bd-card');c.append(make('h3','Broadcast Director'));
+ c.append(make('p','Apresentação executável da aula: cenas na ordem aprovada, saída limpa no OBS, teleprompter e controle remoto. O Mac de produção executa; nada é aprovado nem publicado por aqui.','muted'));
+ if(bdInfo.lessonId!==l.id||Date.now()-bdInfo.t>15000)bdRefresh(l);
+ const st=make('div','','action-row');c.append(st);
+ if(bdInfo.reach===null||bdInfo.lessonId!==l.id)st.append(make('span','Procurando o serviço local do Mac…','muted'));
+ else if(!bdInfo.reach)st.append(make('span','Preparar, ensaiar e gravar: só no Studio aberto no computador de produção (ctmed-studio-master). Sessões e takes já registrados aparecem abaixo.','muted'));
+ else{const d=bdInfo.data;st.append(make('span','Computador '+d.computador,'approval-chip ok'),make('span','OBS '+(d.obs?.conectado?'conectado':'desconectado'),'approval-chip'+(d.obs?.conectado?' ok':' bad')),
+  make('span','Disco livre '+d.disco_livre_gb+' GB','approval-chip'+(d.disco_livre_gb>=d.minimo_gb?' ok':' bad')))}
+ const acts=make('div','','action-row');c.append(acts);const ok=bdInfo.reach===true,open=bdInfo.sessions.find(s=>s.status==='aberta');
+ const b1=btn(acts,'Preparar aula para gravação',()=>bdCheck(l),'primary');
+ const b2=btn(acts,'Abrir Broadcast Director',()=>{if(!open)throw Error('Nenhuma sessão aberta desta aula. Use "Ensaiar aula" ou "Iniciar sessão de gravação".');bdOpen('director',open.session_id)});
+ const b3=btn(acts,'Ensaiar aula',()=>bdStart(l,'ensaio'));
+ const b4=btn(acts,'Iniciar sessão de gravação',()=>bdStart(l,'gravacao'));
+ btn(acts,bdInfo.showSessions?'Ocultar sessões e takes':'Sessões e takes',async()=>{bdInfo.showSessions=!bdInfo.showSessions;if(bdInfo.showSessions){bdInfo.t=0;await bdRefresh(l)}renderEditor()});
+ for(const b of [b1,b2,b3,b4])b.disabled=!ok;if(ok&&!open)b2.disabled=true;
+ if(!approved(l))c.append(make('p','Consenso científico pendente: ensaio liberado (com candidatos sinalizados); gravação definitiva bloqueada.','notice'));
+ if(bdInfo.check&&bdInfo.check.lesson===l.id)c.append(bdReport(bdInfo.check));
+ if(bdInfo.showSessions)c.append(bdSessionsList(l));
+ e.append(c)}
+function bdReport(r){const box=make('div','','bd-report');
+ box.append(make('strong',r.ok?(r.mode==='gravacao'?'Pronta para gravação definitiva':'Pronta para ensaio'):(r.mode==='gravacao'?'Gravação definitiva bloqueada':'Ensaio bloqueado')));
+ box.append(make('span','Conferido em '+new Date(r.t).toLocaleTimeString('pt-BR')+(r.disco_livre_gb!=null?' · disco livre '+r.disco_livre_gb+' GB':'')+' · fonte: masters locais do Mac (nunca as prévias WebP)','muted'));
+ for(const b of r.bloqueios||[])if(!/^M[0-9]/.test(b))box.append(make('p','• '+b,'notice'));
+ for(const s of r.cenas||[]){const row=make('div','','bd-row');row.append(make('span',s.status==='ok'?'ok':s.status==='candidato'?'candidato':'inconsistente','bd-tag '+(s.status==='ok'?'ok':s.status==='candidato'?'warn':'bad')),
+  make('strong',s.code),make('span','· '+BD_COMP[s.composition]+(s.render?' · render v'+s.render.render_version+' · '+Object.keys(s.render.files||{}).length+' arquivos conferidos (SHA-256)':'')),
+  make('span',(s.problems||[]).join(' · '),'muted'));box.append(row)}
+ return box}
+async function bdCheck(l){let r;try{r=await bdCall('/director/prepare','POST',bdPayload(l,'gravacao',true))}catch(e){if(!e.data?.cenas)throw e;r=e.data}
+ bdInfo.check={...r,lesson:l.id,mode:'gravacao',t:Date.now()};renderEditor();alertMsg(r.ok?'Aula pronta para gravação: materiais íntegros e aprovados.':'Conferência concluída: há pendências para a gravação definitiva (ensaio continua possível).',!r.ok)}
+async function bdStart(l,mode){if(mode==='gravacao'&&!confirm('Iniciar uma sessão de GRAVAÇÃO DEFINITIVA desta aula?\n\nO manifesto da sessão (versões e hashes) fica congelado. Takes nunca são sobrescritos.'))return;
+ const w=window.open('about:blank','_blank');let r;
+ try{r=await bdCall('/director/prepare','POST',bdPayload(l,mode,false))}catch(e){if(w)w.close();if(e.data?.cenas){bdInfo.check={...e.data,lesson:l.id,mode,t:Date.now()};renderEditor()}throw e}
+ await bdMirrorCreate(r.state);bdInfo.t=0;bdOpen('director',r.session_id,w);alertMsg((mode==='gravacao'?'Sessão de gravação':'Ensaio')+' '+r.session_id+' aberto'+(r.avisos?.length?' · '+r.avisos.length+' aviso(s)':''));await bdRefresh(l)}
+function bdSessionsList(l){const box=make('div','','bd-report');const local=new Map(bdInfo.sessions.map(s=>[s.session_id,s]));const ids=[...new Set([...bdInfo.sessions.map(s=>s.session_id),...bdInfo.mirror.map(s=>s.id)])].sort().reverse();
+ if(!ids.length){box.append(make('p','Nenhuma sessão registrada para esta aula.','muted'));return box}
+ for(const id of ids.slice(0,12)){const s=local.get(id),m=bdInfo.mirror.find(x=>x.id===id),takes=s?s.takes:(m?.intubar_broadcast_takes||[]).map(t=>({id:t.take_code,status:t.status,duration_s:t.duration_s,marks:t.marks,file:t.file_path}));
+  const row=make('div','','bd-row');row.append(make('span',(s||m).mode==='gravacao'?'gravação':'ensaio','bd-tag '+((s||m).mode==='gravacao'?'ok':'warn')),make('strong',id),make('span',((s||m).status||'')+' · '+(m?.computer||bdInfo.data?.computador||'')+' · '+takes.length+' take(s)','muted'));
+  if(s&&s.status==='aberta')btn(row,'Abrir',()=>bdOpen('director',id));box.append(row);
+  for(const t of takes){const tr=make('div','','bd-row');tr.style.paddingLeft='18px';tr.append(make('span',t.id),make('span',t.status+(t.duration_s?' · '+Math.round(t.duration_s)+' s':'')+' · '+(t.marks?.length||0)+' marca(s)'+(t.file?' · '+t.file:''),'muted'));box.append(tr)}}
+ return box}
+
+/* ---------- views em tela cheia: ?bd=director|prompter|remote&s=<sessão> ---------- */
+function bdShell(cls){bdCss();document.body.replaceChildren();const v=make('div','','bd-view '+(cls||''));const n=make('div','','bd-notice');n.id='notice';document.body.append(v,n);return v}
+async function bdBoot(){if(!['director','prompter','remote'].includes(BD_VIEW))return false;
+ if(!BD_SID_RE.test(BD_SID)){bdShell().append(make('p','Sessão inválida.','bd-title'));return true}
+ document.title=({director:'Director',prompter:'Teleprompter',remote:'CT-MED Remote'})[BD_VIEW]+' · '+BD_SID;
+ if(BD_VIEW==='director')await bdDirector(BD_SID);else if(BD_VIEW==='prompter')await bdPrompter(BD_SID);else await bdRemote(BD_SID);return true}
+function bdClock(iso){if(!iso)return '00:00';const s=Math.max(0,Math.floor((Date.now()-Date.parse(iso))/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function bdRemoteState(st,info){return {session_id:st.session_id,mode:st.mode,status:st.status,state_version:st.state_version,lesson:{code:st.lesson.code,title:st.lesson.title},
+ scene_index:st.scene_index,scene_count:st.scene_count,scene:st.scene?{code:st.scene.code,title:st.scene.title,composition:st.scene.composition,status:st.scene.status,recording:(st.scene.recording||'').slice(0,400)}:null,
+ next:st.next,composition:st.composition,composition_auto:st.composition_auto,reveal:st.reveal,prompter:st.prompter,recording:st.recording,
+ takes:(st.takes||[]).map(t=>({id:t.id,status:t.status,marks:(t.marks||[]).length})),scenes:(st.scenes||[]).map(s=>({code:s.code,title:s.title,composition:s.composition,status:s.status})),
+ pairings:Object.fromEntries(Object.entries(st.pairings||{}).map(([k,v])=>[k,{device:v.device,expires_at:v.expires_at}])),obs:{conectado:!!info?.obs?.conectado,gravando:!!info?.obs?.gravando},t:Date.now()}}
+async function bdChannel(sid,role){await db.realtime.setAuth();return db.channel('ctmed-remote:'+sid,{config:{private:true,broadcast:{self:false},presence:{key:role+'-'+crypto.randomUUID().slice(0,8)}}})}
+
+async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,chOk=false,lastMir=0,lastV=-1,lastBeat=0,qr=null,qrTimer=0,pend=[],warned=false;
+ const top=make('div','','bd-top'),grid=make('div','','bd-grid'),left=make('div','','bd-col'),stage=make('div','','bd-stage'),right=make('div','','bd-col');grid.append(left,stage,right);v.append(top,grid);
+ const frame=document.createElement('iframe');frame.className='bd-frame';frame.allow='local-network-access; local-network; loopback-network';frame.title='Prévia 9:16';stage.append(frame);
+ const fit=()=>{const r=stage.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/1920);frame.style.transform='translate(-50%,-50%) scale('+k+')'};addEventListener('resize',fit);
+ const cmd=async(type,payload,quiet)=>{if(!st)return;try{const r=await bdCall('/director/s/'+sid+'/command','POST',{id:crypto.randomUUID(),type,payload:payload||{},source:{kind:'director'},actor});apply(r.state,true);
+   if(r.obs&&r.obs.ok===false&&r.obs.detalhe&&!quiet)alertMsg('OBS: '+r.obs.detalhe,true);return r}
+  catch(e){if(e.data?.state)apply(e.data.state,true);alertMsg(e.message==='estado_desatualizado'?'Estado mudou em outra tela: confira e repita.':e.message,true)}};
+ const B=(p,label,fn,cl,title)=>{const b=btn(p,label,fn,cl);if(title)b.title=title;return b};
+ function drawTop(){top.replaceChildren();top.append(make('span','','bd-brand'));top.firstChild.innerHTML='CT-MED <b>DIRECTOR</b>';
+  if(!st){top.append(make('span','Conectando ao serviço local…','bd-pill'));return}
+  top.append(make('span',st.lesson.code+' · '+st.lesson.title,'bd-pill'),make('span',st.mode==='gravacao'?'GRAVAÇÃO':'ENSAIO · candidatos','bd-pill '+(st.mode==='gravacao'?'ok':'warn')),
+   make('span','Cena '+(st.scene_index+1)+'/'+st.scene_count,'bd-pill'),make('span','','bd-sp'),
+   make('span','OBS '+(info?.obs?.conectado?(info.obs.montado?'pronto':'conectado'):'offline'),'bd-pill '+(info?.obs?.conectado?'ok':'bad')),
+   make('span','Remoto '+(chOk?'on':'off'),'bd-pill '+(chOk?'ok':'warn')));
+  const rec=make('span',st.recording.active?'● REC '+st.recording.take+' · '+bdClock(st.recording.started_at):'Parado','bd-pill '+(st.recording.active?'recon':''));rec.id='bd-rec';top.append(rec);
+  if(st.status!=='aberta')top.append(make('span','SESSÃO ENCERRADA','bd-pill bad'))}
+ function drawLeft(){left.replaceChildren();left.append(make('div','Sequência','bd-h'));(st.scenes||[]).forEach((s,i)=>{const b=make('button','','bd-scn'+(i===st.scene_index?' cur':''));
+  b.append(make('span',(i+1)+'. '+s.code),make('small',s.title||''),make('small',BD_COMP[s.composition]+(s.status!=='ok'?' · '+s.status:'')));b.onclick=()=>cmd('goto',{index:i});b.disabled=st.status!=='aberta';left.append(b)})}
+ function drawRight(){right.replaceChildren();const sc=st.scene||{},open=st.status==='aberta';
+  right.append(make('div','Cena atual','bd-h'),make('p',sc.code+' · '+(sc.title||''),'bd-title'),make('p',BD_COMP[st.composition]+(st.composition_auto?' (automática)':' (manual)')+(sc.status!=='ok'?' · '+sc.status.toUpperCase():''),'bd-muted'));
+  if((sc.problems||[]).length)right.append(make('p',sc.problems.join(' · '),'bd-muted'));
+  const nav=make('div','','bd-btns');right.append(nav);B(nav,'◀ Voltar',()=>cmd('prev'),'', '← / PageUp');B(nav,'Repetir',()=>cmd('repeat'),'','R');B(nav,'Avançar ▶',()=>cmd('next'),'pri','→ / PageDown');
+  for(const b of nav.children)b.disabled=!open;
+  right.append(make('div','Revelação','bd-h'));const rv=make('div','','bd-btns');right.append(rv);const prog=st.reveal?.progressive;
+  B(rv,prog?'Progressiva ✓':'Progressiva',()=>cmd('reveal_mode',{progressive:!prog}),prog?'on':'');B(rv,'‹',()=>cmd('reveal_prev'),'',',');B(rv,'Revelar ›',()=>cmd('reveal_next'),'','.');B(rv,'Tudo',()=>cmd('reveal_all'));
+  right.append(make('div','Composição','bd-h'));const cp=make('div','','bd-btns');right.append(cp);
+  for(const [k,t] of [['auto','Auto'],['A','A · sozinho'],['B','B · slide'],['C','C · integrado']])B(cp,t,()=>cmd('composition',{value:k}),(k==='auto'?st.composition_auto:(!st.composition_auto&&st.composition===k))?'on':'');
+  right.append(make('div','Gravação','bd-h'));const rc=make('div','','bd-btns');right.append(rc);
+  if(!st.recording.active){const b=B(rc,st.mode==='gravacao'?'● Gravar take':'● Gravar take de teste',async()=>{const n='T'+String((st.takes||[]).length+1).padStart(3,'0');
+    if(!confirm((st.mode==='gravacao'?'Iniciar gravação':'Iniciar take de TESTE (ensaio)')+' '+n+' na cena '+sc.code+'?'))return;await cmd('record_start',{confirm:true})},'rec');b.disabled=!open||!info?.obs?.conectado}
+  else B(rc,'■ Parar '+st.recording.take,async()=>{if(!confirm('Encerrar a gravação do '+st.recording.take+'?'))return;await cmd('record_stop',{confirm:true})},'rec');
+  const mk=make('div','','bd-btns');right.append(mk);for(const [k,t] of [['erro','Marcar erro'],['repetir','Repetir trecho'],['bom','Take bom']])B(mk,t,()=>cmd('mark',{kind:k},true).then(r=>r&&alertMsg('Marcado: '+t)),'',k==='erro'?'E':k==='bom'?'G':'');
+  right.append(make('div','Fala integral','bd-h'),make('p',sc.narration||'—','bd-text'));
+  if(sc.recording)right.append(make('div','Notas de gravação','bd-h'),make('p',sc.recording,'bd-text'));
+  right.append(make('div','Próxima','bd-h'),make('p',st.next?st.next.code+' · '+st.next.title+' · '+BD_COMP[st.next.composition]:'Fim da aula','bd-muted'));
+  right.append(make('div','Saídas','bd-h'));const out=make('div','','bd-btns');right.append(out);
+  B(out,'Teleprompter (2º monitor)',()=>bdOpen('prompter',sid));B(out,'Apresentação limpa',()=>{const w=window.open(st.out_url+'?camada=completa','ctmed-saida-'+sid,'popup,width=540,height=960');if(w)w.opener=null});
+  right.append(make('div','OBS','bd-h'));const o=info?.obs||{};right.append(make('p',o.conectado?['OBS '+(o.versao_obs||''),o.montado?'perfil CTMED ativo':'fora do perfil CTMED (use Preparar OBS)',o.fps!=null&&o.fps+' fps',o.cpu!=null&&'CPU '+o.cpu+'%',o.quadros_perdidos_saida!=null&&'quadros perdidos '+o.quadros_perdidos_render+'/'+o.quadros_perdidos_saida].filter(Boolean).join(' · '):'OBS não conectado ('+(o.detalhe||'abra o OBS')+')','bd-muted'));
+  const ob=make('div','','bd-btns');right.append(ob);const pb=B(ob,'Preparar OBS',async()=>{if(!confirm('O OBS será fechado e reaberto no perfil e na coleção "CTMED intubAR" (seus perfis e coleções ficam intactos). Continuar?'))return;alertMsg('Preparando o OBS… (até 1 min)');const r=await cmd('obs_preparar');if(r)alertMsg('OBS pronto no perfil CTMED.')});pb.disabled=!open||!o.conectado||st.recording.active;
+  right.append(make('div','Controle remoto','bd-h'));right.append(remotePanel());
+  right.append(make('div','Takes','bd-h'));if(!(st.takes||[]).length)right.append(make('p','Nenhum take nesta sessão.','bd-muted'));
+  for(const t of st.takes||[])right.append(make('p',t.id+' · '+t.status+(t.duration_s?' · '+Math.round(t.duration_s)+' s':'')+' · '+(t.marks||[]).length+' marca(s) · '+(t.scenes||[]).length+' troca(s) de cena','bd-muted'));
+  right.append(make('div','Sessão','bd-h'),make('p',st.session_id+' · manifesto '+st.manifest_sha256.slice(0,12)+'… (imutável)','bd-muted'));
+  if(open){const cl=make('div','','bd-btns');right.append(cl);B(cl,'Encerrar sessão',async()=>{if(!confirm('Encerrar esta sessão? O OBS volta ao perfil anterior. Takes e manifesto ficam preservados.'))return;await cmd('close');mirror(true)})}}
+ function remotePanel(){const box=make('div');if(st.status!=='aberta'){box.append(make('p','Sessão encerrada.','bd-muted'));return box}
+  box.append(make('p','Mantenha esta janela aberta: ela é a ponte entre o celular/tablet e o Mac.','bd-muted'));
+  const act=Object.entries(st.pairings||{});for(const [id,p] of act){const r=make('div','','bd-btns');r.append(make('span','✓ '+(p.device||'controle')+' · até '+new Date(p.expires_at*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),'bd-pill ok'));B(r,'Revogar',()=>revoke(id));box.append(r)}
+  for(const p of pend){const r=make('div','','bd-btns');r.append(make('span',(p.device||'dispositivo')+' ('+p.claimed_by+') pediu acesso','bd-pill warn'));B(r,'Aprovar (3 h)',()=>approve(p),'pri');B(r,'Recusar',()=>revoke(p.id));box.append(r)}
+  if(qr&&Date.parse(qr.code_expires_at)>Date.now()){const q=make('div','','bd-qr');q.innerHTML=qr.svg;box.append(q,make('p','Código '+qr.code+' · expira em '+Math.max(0,Math.round((Date.parse(qr.code_expires_at)-Date.now())/1000))+' s','bd-muted'))}
+  const b=make('div','','bd-btns');box.append(b);B(b,act.length?'Parear outro aparelho':'Parear celular/tablet (QR)',newQr,'');return box}
+ async function newQr(){const r=checkResult(await db.rpc('intubar_remote_pair_create',{p_session_id:sid}));
+  if(!window.qrcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=BD_QR_LIB;s.onload=ok;s.onerror=()=>no(Error('Não consegui carregar o gerador de QR.'));document.head.append(s)});
+  const url=location.origin+location.pathname+'?bd=remote&s='+sid+'&c='+r.code,q=window.qrcode(0,'M');q.addData(url);q.make();qr={...r,svg:q.createSvgTag({cellSize:6,margin:2,scalable:true})};
+  clearInterval(qrTimer);qrTimer=setInterval(async()=>{await loadPend();if(!qr||Date.parse(qr.code_expires_at)<Date.now()-5000){clearInterval(qrTimer);qr=null}drawRight()},3000);drawRight()}
+ async function loadPend(){const r=await db.from('intubar_remote_pairings').select('id,device,claimed_by,claimed_at,approved_at,revoked_at').eq('session_id',sid).not('claimed_at','is',null).is('approved_at',null).is('revoked_at',null);
+  if(!r.error){const had=pend.length;pend=r.data;if(pend.length&&!had){qr=null;clearInterval(qrTimer)}}}
+ async function approve(p){const exp=checkResult(await db.rpc('intubar_remote_pair_approve',{p_pairing_id:p.id,p_minutes:180}));
+  const s2=await bdCall('/director/s/'+sid+'/pairing','POST',{pairing_id:p.id,device:p.device||'controle',expires_at:Date.parse(exp)/1000,actor});pend=pend.filter(x=>x.id!==p.id);apply(s2,true);
+  send('pairing',{pairing_id:p.id,status:'aprovado'});alertMsg('Controle remoto aprovado por 3 h.')}
+ async function revoke(id){await db.rpc('intubar_remote_pair_revoke',{p_pairing_id:id});try{apply(await bdCall('/director/s/'+sid+'/pairing','POST',{pairing_id:id,revoke:true,actor}),true)}catch(e){}
+  pend=pend.filter(x=>x.id!==id);send('pairing',{pairing_id:id,status:'revogado'});alertMsg('Acesso revogado.');drawRight()}
+ function send(event,payload){if(ch&&chOk)ch.send({type:'broadcast',event,payload}).catch(()=>{})}
+ function beat(){if(st){send('state',bdRemoteState(st,info));lastBeat=Date.now()}}
+ async function mirror(force){if(!st||(!force&&Date.now()-lastMir<3000))return;lastMir=Date.now();
+  await db.from('intubar_broadcast_sessions').update({status:st.status,state_version:st.state_version,scene_index:st.scene_index,scene_count:st.scene_count,recording:!!st.recording.active,updated_at:new Date().toISOString(),closed_at:st.status==='encerrada'?new Date().toISOString():null}).eq('id',sid);
+  const rows=(st.takes||[]).map(t=>({session_id:sid,take_code:t.id,status:t.status,started_at:t.started_at,ended_at:t.ended_at,duration_s:t.duration_s??null,file_path:t.file||null,marks:t.marks||[],scenes:t.scenes||[],updated_at:new Date().toISOString()}));
+  if(rows.length)await db.from('intubar_broadcast_takes').upsert(rows,{onConflict:'session_id,take_code'})}
+ function apply(s,force){if(!s)return;const changed=!st||s.state_version!==st.state_version||s.status!==st.status;st=s;
+  if(changed||force){const src=st.out_url+'?camada=completa';if(frame.dataset.src!==src){frame.dataset.src=src;frame.src=src}drawTop();drawLeft();drawRight();fit();beat();mirror(st.status!=='aberta')}}
+ async function onCmd(m){const c=m.payload;if(!c||typeof c!=='object'||!/^[0-9a-f-]{36}$/i.test(c.id||''))return;const ack=(ok,x)=>send('ack',{id:c.id,ok,...(x||{})});
+  if(!BD_REMOTE_OK.includes(c.type))return ack(false,{erro:'comando não permitido pelo controle remoto'});
+  if(typeof c.t!=='number'||Math.abs(Date.now()-c.t)>30000)return ack(false,{erro:'comando atrasado (rede instável): confira a tela e repita'});
+  const pr=st?.pairings?.[c.pairing_id];if(!pr)return ack(false,{erro:'este aparelho não está aprovado neste Mac'});
+  try{const r=await bdCall('/director/s/'+sid+'/command','POST',{id:c.id,type:c.type,payload:c.payload||{},expected_version:c.expected_version,source:{kind:'remote',pairing_id:c.pairing_id,device:pr.device},actor:c.actor||'remoto'});
+   apply(r.state,true);ack(true,{state_version:r.state.state_version,duplicado:!!r.duplicado})}
+  catch(e){if(e.data?.state)apply(e.data.state,true);ack(false,{erro:e.message==='estado_desatualizado'?'a tela do controle estava desatualizada: confira e repita':e.message});beat()}}
+ addEventListener('keydown',ev=>{if(!st||st.status!=='aberta'||ev.target.closest('input,textarea,select')||ev.metaKey||ev.ctrlKey||ev.altKey)return;
+  const k=ev.key,map={ArrowRight:'next',PageDown:'next',ArrowLeft:'prev',PageUp:'prev',r:'repeat',R:'repeat','.':'reveal_next',',':'reveal_prev'};
+  if(map[k]){ev.preventDefault();cmd(map[k])}else if(k==='e'||k==='E')cmd('mark',{kind:'erro'},true).then(r=>r&&alertMsg('Marcado: erro'));else if(k==='g'||k==='G')cmd('mark',{kind:'bom'},true).then(r=>r&&alertMsg('Marcado: take bom'))});
+ drawTop();
+ try{apply(await bdCall('/director/s/'+sid+'/state'))}catch(e){stage.append(make('p',e.message+' Abra o Director pelo Studio no computador de produção.','bd-title'));return}
+ try{info=await bdCall('/director/info');drawTop();drawRight()}catch(e){}
+ await bdMirrorCreate(st);
+ try{ch=await bdChannel(sid,'director');ch.on('broadcast',{event:'cmd'},onCmd).on('broadcast',{event:'hello'},async m=>{beat();const id=m.payload?.pairing_id;if(id&&!st.pairings?.[id]){await loadPend();drawRight()}})
+  .subscribe(async s=>{chOk=s==='SUBSCRIBED';if(chOk){await ch.track({role:'director',at:Date.now()});beat()}drawTop()})}catch(e){console.warn('canal remoto',e)}
+ setInterval(async()=>{try{const s=await bdCall('/director/s/'+sid+'/state');warned=false;apply(s);if(st.recording.active){const r=document.getElementById('bd-rec');if(r)r.textContent='● REC '+st.recording.take+' · '+bdClock(st.recording.started_at)}}
+  catch(e){if(!warned){warned=true;alertMsg('Serviço local sem resposta: a gravação no OBS continua; verifique o Mac.',true)}}},700);
+ setInterval(async()=>{try{info=await bdCall('/director/info');drawTop()}catch(e){}if(Date.now()-lastBeat>10000)beat();mirror()},5000)}
+
+async function bdPrompter(sid){const v=bdShell('bd-prompter');let st=null,txt=[],y=0,last=0,curIdx=-1,restart=null,idle=0;
+ const sc=make('div','','bd-pscroll'),body=make('div','','bd-ptext'),bar=make('div','','bd-pbar'),line=make('div','','bd-pline');sc.append(body);v.append(sc,line,bar);
+ const cmd=async(type,payload)=>{if(!st)return;try{const r=await bdCall('/director/s/'+sid+'/command','POST',{id:crypto.randomUUID(),type,payload:payload||{},source:{kind:'director'},actor});set(r.state)}catch(e){if(e.data?.state)set(e.data.state);alertMsg(e.message,true)}};
+ try{txt=await bdCall('/director/s/'+sid+'/roteiro');st=await bdCall('/director/s/'+sid+'/state')}catch(e){body.append(make('p',e.message));return}
+ for(const t of txt){const b=make('div','','bd-pblock');b.append(make('h4',(t.index+1)+' · '+t.code+' · '+t.title));const p=make('div',t.narration||'(sem fala)');p.style.whiteSpace='pre-wrap';b.append(p);body.append(b)}
+ const blocks=[...body.children];
+ const jump=i=>{const b=blocks[i];if(!b)return;y=b.offsetTop-innerHeight*.38+4;body.style.transform='translateY('+(-y)+'px)'};
+ function drawBar(){const p=st.prompter;bar.replaceChildren(make('span',(p.paused?'❚❚ pausado':'▶ rolando')+' · vel '+p.speed+' · fonte '+p.font+(p.mirror?' · espelhado':'')),make('span','','bd-sp'),
+  make('span','Espaço pausa · ↑↓ velocidade · +/− fonte · M espelho · ←→ cena · F tela cheia'),make('span',' · cena '+(st.scene_index+1)+'/'+st.scene_count+(st.recording.active?' · ● REC':'')))}
+ function set(s){st=s;const p=s.prompter;body.style.fontSize=p.font+'px';sc.style.transform=p.mirror?'scaleX(-1)':'';
+  blocks.forEach((b,i)=>b.classList.toggle('cur',i===s.scene_index));if(s.scene_index!==curIdx||p.restart_at!==restart){curIdx=s.scene_index;restart=p.restart_at;jump(curIdx)}drawBar()}
+ set(st);
+ const tick=t=>{if(st&&!st.prompter.paused&&last){y+=(t-last)/1000*st.prompter.speed*st.prompter.font/40;body.style.transform='translateY('+(-y)+'px)'}last=t;requestAnimationFrame(tick)};requestAnimationFrame(tick);
+ addEventListener('keydown',ev=>{const p=st.prompter,k=ev.key;if(ev.metaKey||ev.ctrlKey)return;
+  if(k===' '){ev.preventDefault();cmd('prompter',{paused:!p.paused})}else if(k==='ArrowUp'){ev.preventDefault();cmd('prompter',{speed:p.speed+5})}else if(k==='ArrowDown'){ev.preventDefault();cmd('prompter',{speed:p.speed-5})}
+  else if(k==='+'||k==='=')cmd('prompter',{font:p.font+4});else if(k==='-')cmd('prompter',{font:p.font-4});else if(k==='m'||k==='M')cmd('prompter',{mirror:!p.mirror});
+  else if(k==='ArrowRight'||k==='PageDown'){ev.preventDefault();cmd('next')}else if(k==='ArrowLeft'||k==='PageUp'){ev.preventDefault();cmd('prev')}
+  else if(k==='Home')cmd('prompter',{restart:true});else if(k==='f'||k==='F'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}});
+ addEventListener('mousemove',()=>{v.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>v.classList.add('idle'),2500)});idle=setTimeout(()=>v.classList.add('idle'),2500);
+ setInterval(async()=>{try{const s=await bdCall('/director/s/'+sid+'/state');if(s.state_version!==st.state_version)set(s)}catch(e){}},300)}
+
+async function bdRemote(sid){const v=bdShell('bd-remote');const wrap=make('div','','bd-rwrap');v.append(wrap);const key='ctmed-remote:'+sid;
+ let mine=null,st=null,stAt=0,ch=null,chOk=false,macSeen=0,pending=new Map(),busy=false;
+ try{mine=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+ const ua=navigator.userAgent,dev=(/iPad|Macintosh/.test(ua)&&'ontouchend' in document?'iPad':/iPhone/.test(ua)?'iPhone':/Android/.test(ua)?'Android':'Navegador')+' · '+displayName;
+ const code=BD_Q.get('c');
+ if(code){history.replaceState(null,'',location.pathname+'?bd=remote&s='+sid);
+  try{const id=checkResult(await db.rpc('intubar_remote_pair_claim',{p_session_id:sid,p_code:code,p_device:dev}));mine={pairing_id:id};localStorage.setItem(key,JSON.stringify(mine))}
+  catch(e){alertMsg('Pareamento: '+(e.message||e),true)}}
+ const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+ const approvedNow=()=>!!(mine&&st&&st.pairings?.[mine.pairing_id]&&st.pairings[mine.pairing_id].expires_at*1000>Date.now());
+ const macOn=()=>chOk&&Date.now()-macSeen<25000;
+ const canSend=()=>approvedNow()&&macOn()&&st.status==='aberta'&&!busy;
+ function send(type,payload,confirmMsg){if(!canSend())return;if(confirmMsg&&!confirm(confirmMsg))return;const id=crypto.randomUUID();busy=true;draw();
+  const t=setTimeout(()=>{if(pending.has(id)){pending.delete(id);busy=false;alertMsg('Sem resposta do Mac. Nada foi repetido: confira a tela antes de tentar de novo.',true);draw()}},8000);pending.set(id,t);
+  ch.send({type:'broadcast',event:'cmd',payload:{id,type,payload:payload||{},expected_version:st.state_version,pairing_id:mine.pairing_id,actor,t:Date.now()}}).catch(()=>{})}
+ function onAck(m){const a=m.payload;if(!a||!pending.has(a.id))return;clearTimeout(pending.get(a.id));pending.delete(a.id);busy=false;
+  if(a.ok){vib(15);alertMsg('')}else{vib([40,60,40]);alertMsg(a.erro||'Comando recusado.',true)}draw()}
+ function draw(){wrap.replaceChildren();const head=make('div','','bd-top');head.style.borderRadius='18px';head.style.margin='0 0 12px';const br=make('span','','bd-brand');br.innerHTML='CT-MED <b>REMOTE</b>';head.append(br,make('span','','bd-sp'));
+  const mo=macOn();const dot=make('span','','bd-pill '+(mo?'ok':'bad'));dot.append(make('span','','bd-dot'+(mo?' ok':'')),document.createTextNode(mo?'Mac conectado':'Mac desconectado'));head.append(dot);wrap.append(head);
+  if(!mine){const c=make('div','','bd-rcard');c.append(make('p','Escaneie o QR Code mostrado no Director (Mac) para parear este aparelho.','bd-title'),make('p','O código vale 2 minutos e só funciona uma vez. Nenhuma senha passa pelo QR.','bd-muted'));wrap.append(c);return}
+  if(!st){const c=make('div','','bd-rcard');c.append(make('p',chOk?'Aguardando o Mac…':'Conectando…','bd-title'),make('p','A janela do Director precisa estar aberta no Mac.','bd-muted'));wrap.append(c);return}
+  if(st.status!=='aberta'){const c=make('div','','bd-rcard');c.append(make('p','Sessão encerrada no Mac.','bd-title'));wrap.append(c);return}
+  if(!approvedNow()){const c=make('div','','bd-rcard');c.append(make('p','Aguardando aprovação no Mac','bd-title'),make('p','No Director: Controle remoto → Aprovar. Pedido de: '+dev,'bd-muted'));wrap.append(c);return}
+  const sc=st.scene||{},dis=!canSend();
+  const info=make('div','','bd-rcard');info.append(make('p',st.lesson.code+' · '+(st.mode==='gravacao'?'GRAVAÇÃO':'ENSAIO'),'bd-muted'),make('p',(st.scene_index+1)+'/'+st.scene_count+' · '+sc.code+' · '+(sc.title||''),'bd-title'),
+   make('p',BD_COMP[st.composition]+(st.composition_auto?' (auto)':' (manual)')+' · próxima: '+(st.next?st.next.code+' '+st.next.title:'fim'),'bd-muted'));
+  if(st.recording.active){const r=make('span','● REC '+st.recording.take+' · '+bdClock(st.recording.started_at),'bd-pill recon');r.id='bd-rec';info.append(r)}wrap.append(info);
+  const nav=make('div','','bd-rcard bd-big');const bp=make('button','◀ Anterior'),bn=make('button','Próxima ▶','pri');bp.onclick=()=>send('prev');bn.onclick=()=>send('next');nav.append(bp,bn);wrap.append(nav);
+  const row=(title,cls,items)=>{const c=make('div','','bd-rcard');c.append(make('div',title,'bd-h'));const g=make('div','',cls);for(const [label,fn,on,pri] of items){const b=make('button',label,(on?'on ':'')+(pri?'pri':''));b.onclick=fn;b.disabled=dis;g.append(b)}c.append(g);wrap.append(c)};
+  row('Cena','bd-g3',[['Repetir',()=>send('repeat')],['Revelar ›',()=>send('reveal_next')],['‹ Ocultar',()=>send('reveal_prev')]]);
+  row('Composição','bd-seg',[['Auto',()=>send('composition',{value:'auto'}),st.composition_auto],['A',()=>send('composition',{value:'A'}),!st.composition_auto&&st.composition==='A'],['B',()=>send('composition',{value:'B'}),!st.composition_auto&&st.composition==='B'],['C',()=>send('composition',{value:'C'}),!st.composition_auto&&st.composition==='C']]);
+  const p=st.prompter;row('Teleprompter','bd-g3',[[p.paused?'▶ Retomar':'❚❚ Pausar',()=>send('prompter',{paused:!p.paused}),false,true],['Vel −',()=>send('prompter',{speed:p.speed-5})],['Vel +',()=>send('prompter',{speed:p.speed+5})]]);
+  row('Marcar','bd-g3',[['Erro',()=>send('mark',{kind:'erro'})],['Repetir trecho',()=>send('mark',{kind:'repetir'})],['Take bom',()=>send('mark',{kind:'bom'})]]);
+  const rc=make('div','','bd-rcard');rc.append(make('div','Gravação','bd-h'));const rb=make('button',st.recording.active?'■ PARAR '+st.recording.take:(st.mode==='gravacao'?'● GRAVAR':'● GRAVAR TESTE'),'rec bd-recbtn');rb.disabled=dis||(!st.recording.active&&!st.obs?.conectado);
+  rb.onclick=()=>st.recording.active?send('record_stop',{confirm:true},'Parar a gravação do '+st.recording.take+'?'):send('record_start',{confirm:true},'Iniciar '+(st.mode==='gravacao'?'gravação':'take de teste')+' na cena '+sc.code+'?');
+  rc.append(rb,make('p','Se este aparelho desconectar, a gravação continua no Mac.','bd-muted'));wrap.append(rc);
+  const ls=make('details','','bd-rcard');ls.append(make('summary','Ir para cena'));(st.scenes||[]).forEach((s,i)=>{const b=make('button',(i+1)+'. '+s.code+' · '+s.title,'bd-scn'+(i===st.scene_index?' cur':''));b.disabled=dis;b.onclick=()=>send('goto',{index:i});ls.append(b)});wrap.append(ls);
+  if(busy)wrap.append(make('p','Enviando…','bd-muted'))}
+ draw();if(!mine)return;
+ const hello=()=>{if(ch&&chOk)ch.send({type:'broadcast',event:'hello',payload:{pairing_id:mine.pairing_id,device:dev}}).catch(()=>{})};
+ try{ch=await bdChannel(sid,'remote');
+  ch.on('broadcast',{event:'state'},m=>{if(!m.payload||m.payload.session_id!==sid)return;st=m.payload;stAt=Date.now();macSeen=Date.now();draw()})
+   .on('broadcast',{event:'ack'},onAck)
+   .on('broadcast',{event:'pairing'},m=>{if(m.payload?.pairing_id===mine.pairing_id&&m.payload.status==='revogado'){localStorage.removeItem(key);mine=null;alertMsg('Acesso revogado no Mac.',true);draw()}else hello()})
+   .on('presence',{event:'sync'},()=>{const any=Object.values(ch.presenceState()).flat().some(x=>x.role==='director');if(any)macSeen=Date.now();draw()})
+   .subscribe(async s=>{const was=chOk;chOk=s==='SUBSCRIBED';if(chOk){await ch.track({role:'remote',pairing_id:mine.pairing_id,at:Date.now()});hello()}if(was!==chOk){busy=false;for(const t of pending.values())clearTimeout(t);pending.clear()}draw()})}
+ catch(e){alertMsg('Canal do controle remoto indisponível: '+e.message,true)}
+ setInterval(()=>{hello();draw()},15000);
+ setInterval(()=>{const r=document.getElementById('bd-rec');if(r&&st?.recording?.active)r.textContent='● REC '+st.recording.take+' · '+bdClock(st.recording.started_at)},1000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)hello()})}
+/* ---- fim Broadcast Director + CT-MED Remote ---- */
+
 
 function renderReview(e,l){const grid=make('div','','review-grid'),left=make('section','','panel'),right=make('section','','panel');grid.append(left,right);e.append(grid);
 left.append(make('h3',approved(l)?'Texto definitivo aprovado':'Texto consolidado · candidato a definitivo'));const approval=make('div','','approval-strip');for(const [name,ok] of [['Gil',l.consensus_gil_approved_at],['Diego',l.consensus_diego_approved_at]])approval.append(make('span',name+' · '+(ok?'Aprovado':'Pendente'),'approval-chip'+(ok?' ok':'')));left.append(approval);
@@ -250,7 +544,7 @@ const comment=field(right,'Adicionar comentário ou contraproposta','','textarea
 }
 $('courseSelect').onchange=()=>{activeCourse=$('courseSelect').value;selectedModule=null;selectedLesson=null;filterModule='';reload().catch(e=>alertMsg(e.message,true))};$('newCourse').onclick=async()=>{let name=prompt('Nome do novo curso:');if(!name?.trim())return;try{let c=checkResult(await db.from('intubar_courses').insert({name:name.trim()}).select('id').single());activeCourse=c.id;selectedModule=null;selectedLesson=null;filterModule='';await reload()}catch(e){alertMsg(e.message,true)}};$('newModule').onclick=async()=>{let title=prompt('Nome do módulo:');if(!title?.trim())return;let r=await db.from('intubar_modules').insert({title:title.trim(),position:modules.length,course_id:activeCourse}).select('id').single();if(r.error)return alertMsg(r.error.message,true);selectedModule=r.data.id;selectedLesson=null;await reload();alertMsg('Módulo criado.')};
 $('newLesson').onclick=async()=>{let title=prompt('Nome da aula:');if(!title?.trim()||!selectedModule)return;let r=await db.from('intubar_lessons').insert({module_id:selectedModule,title:title.trim(),position:lessons.filter(l=>l.module_id===selectedModule).length}).select('id').single();if(r.error)return alertMsg(r.error.message,true);selectedLesson=r.data.id;await reload();alertMsg('Aula criada.')};
-function showPage(page){currentPage=page;const isHome=page==='home'||page==='personal';$('homePage').classList.toggle('hidden',!isHome);$('work').classList.toggle('hidden',page!=='work');$('overviewPage').classList.toggle('hidden',isHome||page==='work'||page==='archive');$('archive').classList.toggle('hidden',page!=='archive');document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('mobileMenu').classList.toggle('hidden',page!=='work');if(isHome)renderHome();else if(page==='work')renderEditor();else if(page!=='archive'){overviewTab=page==='overview'?'Visão geral':page;renderStudioOverview()}window.scrollTo(0,0)}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));$('mobileMenu').onclick=()=>{showPage('work');$('sidebar').classList.toggle('open')};$('lessonSearch').oninput=()=>render();await reload();showPage('home');
+function showPage(page){currentPage=page;const isHome=page==='home'||page==='personal';$('homePage').classList.toggle('hidden',!isHome);$('work').classList.toggle('hidden',page!=='work');$('overviewPage').classList.toggle('hidden',isHome||page==='work'||page==='archive');$('archive').classList.toggle('hidden',page!=='archive');document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('mobileMenu').classList.toggle('hidden',page!=='work');if(isHome)renderHome();else if(page==='work')renderEditor();else if(page!=='archive'){overviewTab=page==='overview'?'Visão geral':page;renderStudioOverview()}window.scrollTo(0,0)}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));$('mobileMenu').onclick=()=>{showPage('work');$('sidebar').classList.toggle('open')};$('lessonSearch').oninput=()=>render();if(await bdBoot())return;await reload();showPage('home');
 }catch(e){alertMsg(e.message,true);if($('homePage').querySelector('.home-loading'))$('homePage').replaceChildren(make('p','Não foi possível carregar o Studio: '+e.message));}
 });
 </script></body></html>
