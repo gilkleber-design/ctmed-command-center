@@ -136,7 +136,7 @@ if(!l){e.append(make('h2',m.title));let title=field(e,'Título do módulo',m.tit
 
 if(currentPage==='work')rememberWork(l,studioTab);const hero=make('section','','lesson-hero');hero.append(make('div',(courses.find(c=>c.id===activeCourse)?.name||'Curso')+' / '+m.title,'section-kicker'));const heading=make('div','','lesson-title');heading.append(make('h2',l.title),make('span',approved(l)?'Consenso aprovado':'Consenso pendente','approval-chip'+(approved(l)?' ok':'')));hero.append(heading);const meta=make('div','','lesson-meta');const ml=lessons.filter(x=>x.module_id===m.id);for(const [ico,txt] of [['book','Posição '+(ml.indexOf(l)+1)+' de '+ml.length],['video','Apresentador: '+({gil:'Gil',diego:'Diego',ambos:'Gil e Diego'}[l.presenter]||'Não definido')],['clock',nice(l.status)]]){const chip=make('span');chip.append(glyph(ico),make('span',txt));meta.append(chip)}hero.append(meta);const pr=make('div','','lesson-progress'),n=Number(approved(l))+productionStages.filter(([k])=>done(l,k)).length;pr.append(make('span','Progresso da aula'),make('strong',n+' / 7 etapas concluídas'));bar(pr,n/7*100);hero.append(pr);e.append(hero);
 const nav=make('div','','studio-tabs');for(const tab of ['Discussão','Conteúdo','Storyboard','Gravação','Edição','Qualidade','Publicação','Arquivos']){const b=make('button','',studioTab===tab?'active':'');b.append(glyph(({Discussão:'message',Conteúdo:'book',Storyboard:'slide',Gravação:'video',Edição:'spark',Qualidade:'check',Upload:'upload',Publicação:'check',Arquivos:'folder'})[tab]||'arrow'),make('span',tab));b.onclick=()=>{studioTab=tab;renderEditor();window.scrollTo(0,0)};nav.append(b)}e.append(nav);const intro=make('div','','tab-intro');const tabInfo=({Discussão:['Revisão científica','Consolide o roteiro e acompanhe as aprovações dos professores.'],Conteúdo:['Conteúdo da aula','Organize os objetivos, o roteiro e as referências.'],Storyboard:['Storyboard audiovisual','Cenas, roteiro, slides, revisão visual e versões em um só lugar.'],Gravação:['Preparação da gravação','Organize a sessão, o teleprompter e os takes.'],Edição:['Pós-produção','Acompanhe a montagem e os entregáveis.'],Qualidade:['Controle de qualidade','Confira os requisitos científicos e audiovisuais.'],Publicação:['Publicação da aula','Organize o upload, as aprovações finais e a liberação aos alunos.'],Arquivos:['Biblioteca da aula','Consulte os materiais e versões vinculados.']})[studioTab];if(tabInfo){intro.append(make('h3',tabInfo[0]),make('p',tabInfo[1]));e.append(intro)}
-if(studioTab==='Storyboard'){renderStoryboard(e,l);return}if(studioTab==='Publicação'){renderRelease(e,l);return}if(studioTab==='Discussão'){renderReview(e,l);return}if(studioTab==='Gravação')bdCard(e,l);if(studioTab==='Edição')psCard(e,l);if(studioTab!=='Conteúdo'){renderProduction(e,l);return}
+if(studioTab==='Storyboard'){renderStoryboard(e,l);return}if(studioTab==='Publicação'){pubCard(e,l);renderRelease(e,l);return}if(studioTab==='Discussão'){renderReview(e,l);return}if(studioTab==='Gravação')bdCard(e,l);if(studioTab==='Edição')psCard(e,l);if(studioTab==='Qualidade')qcCard(e,l);if(studioTab!=='Conteúdo'){renderProduction(e,l);return}
 let c=make('section','','panel');e.append(c);let title=field(c,'Título',l.title),objective=field(c,'Objetivo da aula',l.objective,'textarea'),script=field(c,'Roteiro original',l.script,'textarea'),notes=field(c,'Notas técnicas',l.technical_notes,'textarea'),assets=field(c,'Links de materiais',l.asset_links,'textarea'),speaker=choose(c,'Apresentador',l.presenter,[['ambos','Gil e Diego'],['gil','Gil'],['diego','Diego']]);script.readOnly=!!(l.discussion||l.consensus_script);script.style.minHeight='320px';btn(c,'Salvar conteúdo',async()=>{if(!title.value.trim())throw Error('Informe o título.');checkResult(await db.from('intubar_lessons').update({title:title.value.trim(),objective:objective.value,script:script.value,technical_notes:notes.value,asset_links:assets.value,presenter:speaker.value}).eq('id',l.id));await reload();alertMsg('Conteúdo salvo.')},'primary')}
 /* ---- intubAR Studio · Cenas e fila de renderização (Glass Broadcast) · patch v2.1 2026-12-01 (custo zero: computadores, limites, arquivos locais, interruptor da produção) ---- */
 let scenes=[],sceneVersions=[],renderJobs=[],sceneAssets=[],workerStatus=[],workersAll=[],renderUsage=null,renderCfg=null,renderEnabled=false,sceneOpen=null,rtStarted=false,showWorkers=false;
@@ -599,7 +599,7 @@ function psCard(e,l){psCss();const m=psLoad(l),card=make('section','','studio-ca
  const out=make('div','','action-row');card.append(out);btn(out,'Salvar versão da montagem',()=>{psValidate(p,l.id);if(!p.clips.length)throw Error('Adicione ao menos um trecho.');m.versions.unshift({id:crypto.randomUUID(),saved_at:new Date().toISOString(),plan:JSON.parse(JSON.stringify(p))});m.versions=m.versions.slice(0,30);save();draw();alertMsg('Versão local registrada.')},'primary');
  btn(out,'Exportar plano de edição JSON',()=>{psValidate(p,l.id);if(!p.clips.length)throw Error('Montagem vazia.');psDownload(p,p.session_id+'-post-plan.json')});
  if(m.versions.length){const select=choose(card,'Versões locais da montagem','',m.versions.map((v,i)=>[v.id,'Versão '+(m.versions.length-i)+' · '+new Date(v.saved_at).toLocaleString('pt-BR')+' · '+psClock(psTotal(v.plan))]));select.value=m.versions[0].id;btn(card,'Restaurar versão',()=>{const v=m.versions.find(x=>x.id===select.value);if(!v||!confirm('Restaurar uma cópia desta versão no rascunho atual?'))return;m.plan=JSON.parse(JSON.stringify(v.plan));m.selected=null;save();draw()})}
- psMacExport(card,l,m,p,draw);card.append(make('p','Rascunhos e até 30 versões ficam neste navegador/conta. Exporte JSON para backup e transferência. Exportação de vídeo, prévias, análise de silêncios e transcrição rodam no Mac de produção (seção abaixo); a sincronização de planos entre computadores ainda não existe.','ps-note'));
+ psMacExport(card,l,m,p,draw);ps3Panel(card,l,m,p,draw);card.append(make('p','Rascunhos e até 30 versões ficam neste navegador/conta. Exporte JSON para backup e transferência. Exportação de vídeo, prévias, análise de silêncios e transcrição rodam no Mac de produção (seção abaixo); a sincronização de planos entre computadores ainda não existe.','ps-note'));
  };
  draw();if(!m.loaded&&!m.loading)psFetch(l,m,draw)
 }
@@ -677,6 +677,142 @@ function psMacExport(card,l,m,p,draw){const sec=make('div','','ps-pane');sec.sty
    btn(r,'Abrir recibo',()=>{const w=window.open(psMedia(sid,'resultado/'+j.id+'/receipt.json'),'_blank');if(w)w.opener=null})}
   sec.append(r)}}}
 /* ---- fim Post Studio · execução no Mac ---- */
+/* ---- Post Studio · entrega 3: legendas, Motion Kit, acabamento, Marketing, QC e pacote (serviço local 2.2) ----
+   Tudo roda no Mac de produção; nada sobe ao Supabase. Versões e resultados nunca são sobrescritos.
+   Revisão de legenda, parecer de QC e pacote exigem login de Gil ou Diego (o Mac confere o token no Supabase). Nada é publicado. */
+const ps3={sid:null,sessions:[],jobs:[],motion:[],models:null,t:0,busy:false,poll:null,cap:null,capAlvo:'',mk:null,qc:{},req:null,pk:[],sec:'legendas',auth:{}};
+const PS3_ACTIVE=['na_fila','aguardando','processando'];
+const PS3_TPL={lower_third:'Lower third (nome + credencial)',abertura:'Abertura da aula',encerramento:'Encerramento',vinheta_modulo:'Vinheta de módulo',titulo_corte:'Título de corte (divulgação)',cartao_final:'Cartão final (divulgação)'};
+const PS3_CAMPO={nome:'Nome',credencial:'Credencial confirmada (opcional)',codigo:'Código (ex.: M02 · A00)',titulo:'Título',proxima_aula:'Próxima aula (do Studio)',rotulo:'Rótulo (opcional)',linha:'Texto',url:'URL (só se autorizada)'};
+async function ps3Token(){const r=await db.auth.getSession();const t=r?.data?.session?.access_token;if(!t)throw Error('Entre de novo no Command Center para aprovar.');return t}
+async function ps3Call(path,method,body,auth){const h={'X-CTMED':'1','Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+(await ps3Token());
+ let r;try{r=await fetch(PROD_URL+path,{method:method||'GET',headers:h,body:body?JSON.stringify(body):undefined})}catch(e){throw Error('Serviço local do Mac fora de alcance (só no computador de produção).')}
+ const ct=r.headers.get('content-type')||'';const d=ct.includes('json')?await r.json():await r.text();if(!r.ok)throw Error((d&&d.erro)||('HTTP '+r.status));return d}
+const ps3Job=async(kind,extra,auth)=>{const r=await ps3Call('/post/jobs','POST',{id:crypto.randomUUID(),kind,session_id:ps3.sid,actor,...extra},auth);alertMsg(r.novo?'Enviado ao Mac.':'Já estava na fila do Mac.');return r.job};
+const ps3Done=k=>ps3.jobs.filter(j=>j.kind===k&&j.status==='concluido');
+const ps3Name=j=>({montagem:'Montagem',acabamento:'Acabamento',corte:'Corte'}[j.kind]||j.kind)+' · '+new Date(j.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(j.width?' · '+j.width+' px':'')+(j.resultado?.duration_s?' · '+psClock(j.resultado.duration_s):'');
+function ps3MediaOf(j){if(!j)return null;if(j.kind==='montagem')return psMedia(j.session_id,'resultado/'+j.id+'/montagem.mp4');if(['acabamento','corte'].includes(j.kind)&&j.resultado?.file)return psMedia(j.session_id,'x/final/'+j.id+'/'+j.resultado.file.split('/').pop());return null}
+async function ps3Load(l,redraw,sid){try{const ss=await bdCall('/director/sessions?lesson='+encodeURIComponent(l.id));ps3.sessions=ss.filter(s=>s.status==='encerrada');
+  for(const s of ss)psTok.set(s.session_id,((s.out_url||'').split('/saida/')[1]||'').split('/')[1]||'');
+  ps3.sid=sid||(ps3.sessions.some(s=>s.session_id===ps3.sid)?ps3.sid:ps3.sessions[0]?.session_id)||null;
+  ps3.jobs=ps3.sid?await bdCall('/post/jobs?session='+encodeURIComponent(ps3.sid)):[];ps3.motion=ps3.jobs.filter(j=>j.kind==='motion');
+  if(!ps3.models)ps3.models=await bdCall('/post/x/modelos');ps3.t=Date.now();ps3.ok=true}catch(e){ps3.ok=false;ps3.err=e.message}
+ ps3.lesson=l.id;const act=ps3.jobs.some(j=>PS3_ACTIVE.includes(j.status));clearTimeout(ps3.poll);if(act)ps3.poll=setTimeout(()=>ps3Load(l,redraw,ps3.sid).then(()=>redraw()),2000);return ps3}
+function ps3Ensure(l,redraw,sid){if(ps3.lesson!==l.id||(sid&&ps3.sid!==sid)||Date.now()-ps3.t>20000){if(!ps3.busy){ps3.busy=true;ps3Load(l,redraw,sid).finally(()=>{ps3.busy=false;redraw()})}return false}return ps3.ok}
+function ps3Jobs(parent,kinds,redraw){const js=ps3.jobs.filter(j=>kinds.includes(j.kind)).slice(0,8);for(const j of js){const r=make('div','','ps-source');
+  r.append(make('strong',ps3Name(j)+' · '+(PS_STATUS[j.status]||j.status)+(j.status==='processando'&&j.progresso!=null?' '+Math.round(j.progresso*100)+'%':'')),make('p',(j.motivo_espera?'aguardando: '+j.motivo_espera:'')+(j.erro?' '+j.erro:''),'ps-note'));
+  if(PS3_ACTIVE.includes(j.status))btn(r,'Cancelar',async()=>{await bdCall('/post/jobs/'+j.id+'/cancel','POST',{});ps3.t=0;redraw()});
+  const u=j.status==='concluido'&&ps3MediaOf(j);if(u){const v=document.createElement('video');v.className='ps-video';v.controls=true;v.preload='metadata';v.src=u;r.append(v,make('p',(j.resultado.directory||'')+' · SHA-256 '+(j.resultado.sha256||'').slice(0,12)+'…','ps-note'))}
+  parent.append(r)}}
+function ps3Pick(parent,label,value,jobs,onch,empty){const s=choose(parent,label,value||'',[['',empty||'— escolher —'],...jobs.map(j=>['job:'+j.id,ps3Name(j)])]);s.onchange=()=>onch(s.value);return s}
+
+/* ---------- Post Studio: seções extras ---------- */
+function ps3Panel(card,l,m,p,draw){const sec=make('div','','ps-pane ps3');sec.style.marginTop='16px';card.append(sec);sec.append(make('h4','Acabamento, legendas e divulgação (Mac)'));
+ if(!psMac.info||!psTok.get(p.session_id)){sec.append(make('p','Disponível no computador de produção, para sessões gravadas nele.','ps-note'));return}
+ if(!ps3Ensure(l,draw,p.session_id)){sec.append(make('p',ps3.ok===false?ps3.err:'Carregando…','ps-note'));return}
+ const tabs=make('div','','action-row');sec.append(tabs);for(const [k,t] of [['legendas','Legendas'],['motion','Motion Kit'],['acabamento','Acabamento'],['marketing','Marketing']]){const b=btn(tabs,t,()=>{ps3.sec=k;draw()},ps3.sec===k?'primary':'')}
+ const box=make('div');sec.append(box);({legendas:ps3Captions,motion:ps3Motion,acabamento:ps3Finish,marketing:ps3Marketing})[ps3.sec](box,l,m,p,draw)}
+
+function ps3Captions(box,l,m,p,draw){const sid=p.session_id,alvos=[...p.sources.map(s=>['take:'+s.id,'Take '+s.id+' · '+psClock(s.duration)]),...ps3Done('montagem').map(j=>['job:'+j.id,ps3Name(j)])];
+ const sel=choose(box,'Legendas de',ps3.capAlvo||'',[['','— escolher —'],...alvos]);sel.onchange=async()=>{ps3.capAlvo=sel.value;ps3.cap=null;if(sel.value){ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+sel.value);ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens||[]))}draw()};
+ if(!ps3.capAlvo)return;const c=ps3.cap;
+ const acts=make('div','','action-row');box.append(acts);btn(acts,c&&c.versoes?.length?'Gerar nova versão da transcrição':'Gerar da transcrição local',async()=>{ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{gerar:true});ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));ps3.cap.versoes=[...(c?.versoes||[]),ps3.cap.versao];draw()});
+ if(!c||!c.itens){box.append(make('p','Sem legendas ainda. A transcrição local do(s) take(s) precisa existir.','ps-note'));return}
+ box.append(make('p','v'+String(c.versao).padStart(3,'0')+' · '+(c.revisao.status==='revisada'?'REVISADA por '+c.revisao.por+' em '+new Date(c.revisao.em).toLocaleString('pt-BR'):'rascunho')+' · origem '+c.origem+' · versões: '+(c.versoes||[]).map(v=>'v'+v).join(', '),'ps-note'));
+ const grid=make('div','','ps-grid');box.append(grid);const left=make('div','','ps-pane'),right=make('div','','ps-pane');grid.append(left,right);
+ const media=ps3.capAlvo.startsWith('take:')?(psJobsOf(sid,'proxy',ps3.capAlvo.slice(5)).some(j=>j.status==='concluido')?psMedia(sid,'proxy/'+ps3.capAlvo.slice(5)+'.mp4'):null):ps3MediaOf(ps3.jobs.find(j=>'job:'+j.id===ps3.capAlvo));
+ const wrap=make('div');wrap.style.position='relative';left.append(wrap);let video=null;
+ if(media){video=document.createElement('video');video.className='ps-video';video.controls=true;video.src=media;wrap.append(video);const ov=make('div');Object.assign(ov.style,{position:'absolute',left:'7%',right:'7%',bottom:'6%',background:'rgba(4,11,22,.55)',borderRadius:'8px',color:'#F4F7FB',font:'400 13px/1.25 Inter,system-ui',textAlign:'center',padding:'4px 8px',whiteSpace:'pre-line',display:'none',pointerEvents:'none'});wrap.append(ov);
+  video.ontimeupdate=()=>{const t=video.currentTime,it=c.edit.find(x=>x.inicio<=t&&t<x.fim);ov.style.display=it?'block':'none';if(it)ov.textContent=it.texto}}else left.append(make('p','Gere a prévia do take (Post Studio) para revisar com vídeo.','ps-note'));
+ left.append(make('p','Prévia aproximada. A legenda queimada usa a faixa Glass Broadcast: [76,1720], Inter 38 px, ≤ 2 linhas de 42 caracteres.','ps-note'));
+ const probs={};for(const pr of c.problemas||[])(probs[pr.item]=probs[pr.item]||[]).push(pr);
+ c.edit.forEach((it,i)=>{const r=make('div','','ps-clip');r.style.gridTemplateColumns='auto 1fr 1fr';const go=make('button','▶ '+psClock(it.inicio));go.onclick=()=>{if(video){video.currentTime=it.inicio;video.play()}};
+  const a=field(r,'Início (s)',it.inicio,'input'),b=field(r,'Fim (s)',it.fim,'input');a.type=b.type='number';a.step=b.step='0.01';a.oninput=()=>{it.inicio=Number(a.value);c.dirty=true};b.oninput=()=>{it.fim=Number(b.value);c.dirty=true};r.prepend(go);
+  const tl=make('label','Texto (Enter = nova linha)');tl.style.gridColumn='1/-1';const ta=document.createElement('textarea');ta.rows=2;ta.value=it.texto;tl.append(ta);r.append(tl);
+  const warn=make('p','','ps-note');warn.style.gridColumn='1/-1';const chk=()=>{const ls=ta.value.split('\n'),d=it.fim-it.inicio,w=[];if(ls.length>2)w.push(ls.length+' linhas');ls.forEach(x=>{if(x.length>42)w.push('linha com '+x.length+' caracteres')});if(d<1)w.push('menos de 1 s');if(d>7)w.push('mais de 7 s');
+   warn.textContent=[...w,...(probs[i]||[]).filter(x=>x.nivel!=='erro').map(x=>x.msg)].join(' · ');warn.style.color=w.length?'#ff9b9b':''};ta.oninput=()=>{it.texto=ta.value;c.dirty=true;chk()};chk();r.append(warn);
+  const kw=field(r,'Palavras-chave (até 3, vírgula)',(it.destaques||[]).join(', '),'input');kw.oninput=()=>{it.destaques=kw.value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,3);c.dirty=true};kw.parentElement.style.gridColumn='1/-1';
+  const ra=make('div','','action-row');ra.style.gridColumn='1/-1';r.append(ra);
+  btn(ra,'Dividir',()=>{const ws=it.texto.replace(/\n/g,' ').split(' '),h=Math.ceil(ws.length/2),mid=Math.round((it.inicio+it.fim)/2*1000)/1000;c.edit.splice(i,1,{...it,id:crypto.randomUUID().slice(0,8),fim:mid,texto:ws.slice(0,h).join(' ')},{...it,id:crypto.randomUUID().slice(0,8),inicio:mid,texto:ws.slice(h).join(' '),destaques:[]});c.dirty=true;draw()});
+  if(i+1<c.edit.length)btn(ra,'Juntar com a próxima',()=>{const n=c.edit[i+1];c.edit.splice(i,2,{...it,fim:n.fim,texto:(it.texto+' '+n.texto).replace(/\s+/g,' ').trim(),destaques:[...(it.destaques||[]),...(n.destaques||[])].slice(0,3)});c.dirty=true;draw()});
+  btn(ra,'Excluir',()=>{c.edit.splice(i,1);c.dirty=true;draw()});right.append(r)});
+ const sv=make('div','','action-row');right.append(sv);
+ btn(sv,'Salvar nova versão',async()=>{ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{itens:c.edit,base_versao:c.versao});ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));alertMsg('Legendas salvas como v'+String(ps3.cap.versao).padStart(3,'0')+'.');draw()});
+ btn(sv,'Salvar e marcar como revisada',async()=>{if(!confirm('Confirmar revisão humana destas legendas (termos, drogas, números e unidades conferidos)?'))return;
+  ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{itens:c.edit,base_versao:c.versao,revisada:true},true);ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));alertMsg('Revisão registrada (v'+String(ps3.cap.versao).padStart(3,'0')+').');draw()},'primary');
+ for(const f of ['srt','vtt'])btn(sv,'Baixar '+f.toUpperCase(),async()=>{const t=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo+'?v='+c.versao+'&formato='+f);const u=URL.createObjectURL(new Blob([t],{type:'text/plain'})),a=make('a');a.href=u;a.download=sid+'-'+ps3.capAlvo.replace(':','_')+'-v'+c.versao+(c.revisao.status==='revisada'?'':'-RASCUNHO')+'.'+f;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)})}
+
+function ps3Motion(box,l,m,p,draw){const st=ps3.mk||(ps3.mk={tpl:'lower_third',campos:{}}); const les=lessons.find(x=>x.id===l.id);const sel=choose(box,'Peça',st.tpl,Object.entries(PS3_TPL));sel.onchange=()=>{st.tpl=sel.value;draw()};
+ const md=ps3.models?.[st.tpl];if(md){box.append(make('p',md.nota+' · '+md.duracao_s+' s · '+(md.opaco?'quadro inteiro':'sobreposição com transparência'),'ps-note'));
+  const defs={abertura:{titulo:les?.title||''},encerramento:{}};for(const k of [...md.campos,...md.opcionais]){if(st.campos[k]==null)st.campos[k]=(defs[st.tpl]||{})[k]||'';const f=field(box,PS3_CAMPO[k]||k,st.campos[k],'input');f.oninput=()=>{st.campos[k]=f.value}}}
+ btn(box,'Renderizar no Mac',async()=>{await ps3Job('motion',{template:st.tpl,campos:Object.fromEntries(Object.entries(st.campos).filter(([k,v])=>v&&[...md.campos,...md.opcionais].includes(k)))});ps3.t=0;draw()},'primary');
+ box.append(make('p','Peças no padrão Glass Broadcast RC3 (proposta; aprovação estética de Gil e Diego). Nenhum texto é inventado: tudo vem destes campos ou do Studio.','ps-note'));
+ const grid=make('div','','ps-stats');box.append(grid);for(const j of ps3.motion.slice(0,12)){const c=make('div','','ps-stat');c.append(make('strong',PS3_TPL[j.template]||j.template),make('p',Object.values(j.campos||{}).join(' · '),'ps-note'),make('p',PS_STATUS[j.status]+(j.erro?' · '+j.erro:''),'ps-note'));
+  if(j.status==='concluido'){const r=j.resultado,fr=make('div');fr.style.cssText='position:relative;width:100%;aspect-ratio:9/16;background:repeating-conic-gradient(#1b2b40 0 25%,#13233a 0 50%) 0 0/24px 24px;border-radius:8px;overflow:hidden';
+   const v=document.createElement('video');v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.src=psMedia(ps3.sid,'x/motion/'+j.id+'/'+r.previa);
+   if(r.opaco)v.style.cssText='width:100%;height:100%;object-fit:contain';else v.style.cssText='position:absolute;left:'+(r.posicao[0]/10.8)+'%;top:'+(r.posicao[1]/19.2)+'%;width:'+(r.tamanho[0]/10.8)+'%';fr.append(v);c.append(fr)}
+  grid.append(c)}}
+
+function ps3Finish(box,l,m,p,draw){const st=ps3.fin||(ps3.fin={base:'',abertura:'',encerramento:'',lts:[],leg:'',queimar:true,width:''});
+ ps3Pick(box,'Montagem de base',st.base,ps3Done('montagem'),v=>{st.base=v;st.leg='';draw()});
+ const mk=t=>ps3.motion.filter(j=>j.status==='concluido'&&j.template===t).map(j=>[j.id,Object.values(j.campos).join(' · ')+' · '+new Date(j.created_at).toLocaleTimeString('pt-BR')]);
+ const a=choose(box,'Abertura',st.abertura,[['','sem abertura'],...mk('abertura')]);a.onchange=()=>{st.abertura=a.value};
+ const e=choose(box,'Encerramento',st.encerramento,[['','sem encerramento'],...mk('encerramento')]);e.onchange=()=>{st.encerramento=e.value};
+ box.append(make('h4','Lower thirds'));st.lts.forEach((x,i)=>{const r=make('div','','action-row');const s=choose(r,'Peça',x.motion,[['','—'],...mk('lower_third')]);s.onchange=()=>{x.motion=s.value};const t=field(r,'Em (s)',x.at);t.type='number';t.step='0.1';t.oninput=()=>{x.at=Number(t.value)};btn(r,'Remover',()=>{st.lts.splice(i,1);draw()});box.append(r)});
+ btn(box,'Adicionar lower third',()=>{st.lts.push({motion:'',at:0});draw()});
+ if(st.base){const lg=choose(box,'Legendas',st.leg,[['','sem legendas'],...(ps3.legv?.[st.base]||[]).map(v=>[String(v.v),'v'+String(v.v).padStart(3,'0')+' · '+v.s])]);lg.onchange=()=>{st.leg=lg.value};
+  if(!ps3.legv?.[st.base]){(ps3.legv=ps3.legv||{})[st.base]=[];ps3Call('/post/x/s/'+ps3.sid+'/legendas/'+st.base).then(d=>{ps3.legv[st.base]=(d.versoes||[]).map(v=>({v,s:v===d.versao?d.revisao.status:'versão anterior'}));draw()}).catch(()=>{})}
+  const q=make('label','Queimar legenda no vídeo (só versão revisada)','studio-check'),cb=document.createElement('input');cb.type='checkbox';cb.checked=st.queimar;cb.onchange=()=>{st.queimar=cb.checked};q.prepend(cb);box.append(q)}
+ btn(box,'Gerar cópia de revisão no Mac',async()=>{if(!st.base)throw Error('Escolha a montagem de base.');await ps3Job('acabamento',{base:st.base,abertura:st.abertura||null,encerramento:st.encerramento||null,lower_thirds:st.lts.filter(x=>x.motion),legendas_versao:st.leg?Number(st.leg):null,queimar:st.queimar});ps3.t=0;draw()},'primary');
+ box.append(make('p','Saída nova em H.264 High 1080×1920 30 fps, −16 LUFS, com SRT/VTT. A legenda espera o lower third sair (regra do manual).','ps-note'));ps3Jobs(box,['acabamento'],draw)}
+
+function ps3Marketing(box,l,m,p,draw){const st=ps3.mkt||(ps3.mkt={alvo:'',sel:null,titulo:'',rotulo:'',linha:'Curso IntubAR · CT-MED Academy',url:'',leg:''});
+ ps3Pick(box,'Vídeo de origem',st.alvo,[...ps3Done('montagem'),...ps3Done('acabamento')],v=>{st.alvo=v;st.sel=null;draw()});if(!st.alvo)return;
+ btn(box,'Sugerir trechos (transcrição local)',async()=>{await ps3Job('marketing',{alvo:st.alvo});ps3.t=0;draw()});
+ const last=ps3.jobs.find(j=>j.kind==='marketing'&&j.alvo===st.alvo&&j.status==='concluido');const media=ps3MediaOf(ps3.jobs.find(j=>'job:'+j.id===st.alvo));let video=null;
+ if(media){video=document.createElement('video');video.className='ps-video';video.controls=true;video.src=media;box.append(video)}
+ if(last){const cs=last.resultado.sugestoes||[];if(!cs.length)box.append(make('p','Nenhum trecho de 20–60 s com frase completa e gancho. Escolha o trecho manualmente abaixo.','ps-note'));
+  for(const c of cs){const r=make('div','','ps-source');r.append(make('strong',c.id+' · '+psClock(c.inicio)+' → '+psClock(c.fim)+' · '+c.duracao+' s · pontuação '+c.pontuacao),make('p','“'+c.gancho+'”',''),make('p',(c.termos.length?'termos: '+c.termos.join(', ')+' · ':'')+c.fala_pct+'% fala'+(c.alertas.length?' · ⚠ '+c.alertas.join('; '):''),'ps-note'));
+   btn(r,'Ver',()=>{if(video){video.currentTime=c.inicio;video.play()}});btn(r,'Usar este trecho',()=>{st.sel={inicio:c.inicio,fim:c.fim};st.titulo=st.titulo||c.titulo_sugerido;draw()});box.append(r)}}
+ const s=st.sel||(st.sel={inicio:0,fim:30});const row=make('div','','ps-clip');box.append(row);const a=field(row,'Início (s)',s.inicio),b=field(row,'Fim (s)',s.fim);a.type=b.type='number';a.oninput=()=>{s.inicio=Number(a.value)};b.oninput=()=>{s.fim=Number(b.value)};
+ for(const [k,lb] of [['titulo','Título do corte (gancho)'],['rotulo','Rótulo (opcional)'],['linha','Texto do cartão final'],['url','URL (só se autorizada)']]){const f=field(box,lb,st[k]);f.oninput=()=>{st[k]=f.value}}
+ const lgs=(ps3.legv?.[st.alvo]||[]);if(!ps3.legv?.[st.alvo]){(ps3.legv=ps3.legv||{})[st.alvo]=[];ps3Call('/post/x/s/'+ps3.sid+'/legendas/'+st.alvo).then(d=>{ps3.legv[st.alvo]=(d.versoes||[]).map(v=>({v,s:v===d.versao?d.revisao.status:'versão anterior'}));draw()}).catch(()=>{})}
+ const lg=choose(box,'Legendas queimadas (versão revisada)',st.leg,[['','sem legenda'],...lgs.filter(x=>x.s==='revisada').map(x=>[String(x.v),'v'+String(x.v).padStart(3,'0')])]);lg.onchange=()=>{st.leg=lg.value};
+ btn(box,'Gerar corte (RASCUNHO) no Mac',async()=>{await ps3Job('corte',{alvo:st.alvo,inicio:s.inicio,fim:s.fim,titulo:st.titulo?{titulo:st.titulo,...(st.rotulo?{rotulo:st.rotulo}:{})}:null,cartao_final:st.linha?{linha:st.linha,...(st.url?{url:st.url}:{})}:null,legendas_versao:st.leg?Number(st.leg):null});ps3.t=0;draw()},'primary');
+ box.append(make('p','Corte vertical −14 LUFS com título e cartão final Glass Broadcast. Sai como RASCUNHO: confira descaracterização e texto antes de divulgar. Nada é publicado.','ps-note'));ps3Jobs(box,['corte'],draw)}
+
+/* ---------- aba Qualidade: QC audiovisual + pareceres ---------- */
+function ps3SessionPick(c,l,redraw){if(!ps3.sessions.length){c.append(make('p','Nenhuma sessão encerrada neste Mac.','muted'));return false}
+ const s=choose(c,'Sessão',ps3.sid||'',ps3.sessions.map(x=>[x.session_id,x.session_id+' · '+(x.mode==='gravacao'?'GRAVAÇÃO':'ENSAIO')]));s.onchange=()=>{ps3.t=0;ps3Load(l,redraw,s.value).then(redraw)};return true}
+function qcCard(e,l){const c=make('div','','studio-card');e.append(c);c.append(make('h3','Controle de qualidade audiovisual'),make('p','Conferência técnica automática no Mac (formato, loudness, silêncios, tela preta, sincronia, legendas, lower third). O parecer é de Gil e Diego; nada é aprovado sozinho.','muted'));
+ const redraw=()=>renderEditor();if(!ps3Ensure(l,redraw)){c.append(make('p',ps3.ok===false?ps3.err:'Procurando o serviço local…','muted'));return}if(!ps3SessionPick(c,l,redraw))return;
+ const st=ps3.qcs||(ps3.qcs={alvo:'',leg:''});ps3Pick(c,'Vídeo',st.alvo,[...ps3Done('acabamento'),...ps3Done('corte'),...ps3Done('montagem')],v=>{st.alvo=v;draw2()});
+ const acts=make('div','','action-row');c.append(acts);btn(acts,'Rodar QC no Mac',async()=>{if(!st.alvo)throw Error('Escolha o vídeo.');await ps3Job('qc',{alvo:st.alvo});ps3.t=0;redraw()},'primary');
+ const out=make('div');c.append(out);function draw2(){redraw()}
+ for(const j of ps3.jobs.filter(j=>j.kind==='qc'&&(!st.alvo||j.alvo===st.alvo)).slice(0,5)){const r=make('div','','ps-source');out.append(r);
+  r.append(make('strong','QC · '+new Date(j.created_at).toLocaleString('pt-BR')+' · '+(j.status==='concluido'?j.resultado.resultado_automatico.toUpperCase()+' · '+j.resultado.falhas+' falha(s), '+j.resultado.avisos+' aviso(s)':(PS_STATUS[j.status]||j.status)+(j.erro?' · '+j.erro:''))));
+  if(j.status!=='concluido')continue;const rep=ps3.qc[j.id];if(!rep){ps3Call('/post/x/qc/'+j.id+'/relatorio').then(d=>{ps3.qc[j.id]=d;redraw()});continue}
+  const t=make('table','','studio-table');for(const it of rep.itens){const tr=document.createElement('tr');for(const v of [it.status==='ok'?'✓':it.status==='aviso'?'⚠':'✗',it.regra,Array.isArray(it.valor)?JSON.stringify(it.valor):String(it.valor),it.esperado]){const td=document.createElement('td');td.textContent=v;tr.append(td)}t.append(tr)}r.append(t);
+  r.append(make('p','Pareceres: '+(Object.values(rep.pareceres.atual).map(x=>x.por+' '+x.decisao+' ('+new Date(x.em).toLocaleString('pt-BR')+')').join(' · ')||'nenhum'),'ps-note'));
+  const nota=field(r,'Nota do parecer','');const pa=make('div','','action-row');r.append(pa);
+  for(const [d,lb,cl] of [['aprovado','Aprovar (meu parecer)','primary'],['reprovado','Reprovar','']])btn(pa,lb,async()=>{if(!confirm(lb+' o QC deste vídeo?'))return;ps3.qc[j.id]={...rep,pareceres:await ps3Call('/post/x/qc/'+j.id+'/parecer','POST',{decisao:d,nota:nota.value},true)};alertMsg('Parecer registrado.');redraw()},cl)}}
+
+/* ---------- aba Publicação: pacote ---------- */
+function pubCard(e,l){const c=make('div','','studio-card');e.append(c);c.append(make('h3','Pacote de publicação'),make('p','Monta, no Mac, a pasta final da aula (vídeo, legendas revisadas, capa, QC, aprovações e manifest com a cadeia de hashes). Não publica: a publicação continua manual.','muted'));
+ const redraw=()=>renderEditor();if(!ps3Ensure(l,redraw)){c.append(make('p',ps3.ok===false?ps3.err:'Procurando o serviço local…','muted'));return}if(!ps3SessionPick(c,l,redraw))return;
+ const st=ps3.pub||(ps3.pub={final:'',qc:'',leg:'',capa:2,ensaio:false});
+ ps3Pick(c,'Versão final',st.final?'job:'+st.final:'',[...ps3Done('acabamento'),...ps3Done('montagem')],v=>{st.final=v.slice(4);st.qc='';ps3.req=null;redraw()});
+ const qcs=ps3.jobs.filter(j=>j.kind==='qc'&&j.status==='concluido'&&j.alvo==='job:'+st.final);const q=choose(c,'QC deste arquivo',st.qc,[['','— escolher —'],...qcs.map(j=>[j.id,new Date(j.created_at).toLocaleString('pt-BR')+' · '+j.resultado.resultado_automatico])]);q.onchange=()=>{st.qc=q.value;ps3.req=null;redraw()};
+ const fj=ps3.jobs.find(j=>j.id===st.final),la=fj?(fj.kind==='acabamento'?fj.base_alvo:'job:'+fj.id):null;
+ if(la&&!ps3.legv?.[la]){(ps3.legv=ps3.legv||{})[la]=[];ps3Call('/post/x/s/'+ps3.sid+'/legendas/'+la).then(d=>{ps3.legv[la]=(d.versoes||[]).map(v=>({v,s:v===d.versao?d.revisao.status:'versão anterior'}));redraw()}).catch(()=>{})}
+ const lg=choose(c,'Legendas revisadas',st.leg,[['','— escolher —'],...(ps3.legv?.[la]||[]).filter(x=>x.s==='revisada').map(x=>[String(x.v),'v'+String(x.v).padStart(3,'0')])]);lg.onchange=()=>{st.leg=lg.value;ps3.req=null;redraw()};
+ const cp=field(c,'Capa: instante do vídeo (s)',st.capa);cp.type='number';cp.oninput=()=>{st.capa=Number(cp.value)};
+ const se=ps3.sessions.find(x=>x.session_id===ps3.sid);if(se?.mode!=='gravacao'){const lb=make('label','Gerar pacote de ENSAIO (não publicável) para conferência','studio-check'),cb=document.createElement('input');cb.type='checkbox';cb.checked=st.ensaio;cb.onchange=()=>{st.ensaio=cb.checked;ps3.req=null;redraw()};lb.prepend(cb);c.append(lb)}
+ if(st.final&&st.qc&&!ps3.req){ps3.req={loading:true};ps3Call('/post/x/s/'+ps3.sid+'/requisitos?final='+st.final+'&qc='+st.qc+'&legendas_versao='+(st.leg||'')+(st.ensaio?'&allow_ensaio=1':'')).then(d=>{ps3.req=d;redraw()})}
+ if(ps3.req?.requisitos){const ul=make('div');c.append(ul);for(const g of ps3.req.requisitos)ul.append(make('p',(g.ok?'✓ ':'✗ ')+g.requisito+(g.detalhe?' · '+g.detalhe:''),g.ok?'':'notice'))}
+ btn(c,'Gerar pacote no Mac',async()=>{if(!confirm('Gerar o pacote de publicação desta aula? Ele não será publicado automaticamente.'))return;await ps3Job('pacote',{final:st.final,qc:st.qc,legendas_versao:st.leg?Number(st.leg):null,capa_s:st.capa,allow_ensaio:st.ensaio},true);ps3.t=0;redraw()},'primary').disabled=!ps3.req?.ok;
+ for(const j of ps3.jobs.filter(j=>j.kind==='pacote').slice(0,5))c.append(make('p','Pacote · '+(PS_STATUS[j.status]||j.status)+(j.resultado?' · v'+String(j.resultado.versao).padStart(2,'0')+' · '+j.resultado.status+' · '+j.resultado.directory:'')+(j.erro?' · '+j.erro:''),'ps-note'))}
+/* ---- fim Post Studio · entrega 3 ---- */
 
 
 
