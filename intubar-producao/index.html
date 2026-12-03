@@ -715,6 +715,34 @@ function psSubtract(a,b,cuts){let parts=[[a,b]];for(const c of cuts){const next=
  return parts.filter(([x,y])=>y-x>=1/30).map(([x,y])=>[Math.round(x*1000)/1000,Math.round(y*1000)/1000])}
 function psApplyCuts(p,src,cuts){const own=p.clips.filter(c=>c.source===src.id);if(!own.length)p.clips.push({id:crypto.randomUUID(),source:src.id,start:0,end:src.duration});
  const out=[];for(const c of p.clips){if(c.source!==src.id){out.push(c);continue}for(const [x,y] of psSubtract(c.start,c.end,cuts))out.push({id:crypto.randomUUID(),source:c.source,start:x,end:y})}p.clips=out}
+function psApplyAnalyzedCuts(p,sourceId,duration,cuts,lessonId){
+ if(!psNumber(duration)||duration<=0)throw Error('Duração da análise inválida. Refaça a análise no Mac.');
+ if(!Array.isArray(cuts)||!cuts.length)throw Error('Marque ao menos uma sugestão.');
+ const draft=JSON.parse(JSON.stringify(p)),src=draft.sources.find(s=>s.id===sourceId);
+ if(!src)throw Error('Fonte da análise não encontrada.');
+ const previous=src.duration;
+ // The analyzed media duration is authoritative for this source; never expand a previously edited clip.
+ // Reconcile only an old end-of-source boundary, not arbitrary user-defined out-of-range cuts.
+ for(const clip of draft.clips.filter(x=>x.source===sourceId)){
+  if(clip.start>=duration)throw Error('Trecho começa após o fim real da fonte. Revise a montagem.');
+  if(clip.end>duration){
+   if(Math.abs(clip.end-previous)>.001)throw Error('Fim de trecho manual excede a duração real da fonte. Revise o intervalo antes de aplicar.');
+   clip.end=duration;
+  }
+ }
+ src.duration=duration;
+ const checked=cuts.map(g=>{
+  if(g.protegido||g.acao==='manter')throw Error('Pausa pedagógica protegida.');
+  if(!psNumber(g.inicio)||!psNumber(g.fim)||g.inicio<0||g.fim<=g.inicio||g.inicio>=duration||g.fim>duration+.001)throw Error('Sugestão fora da duração real da fonte. Refaça a análise no Mac.');
+  return {...g,fim:Math.min(g.fim,duration)}
+ });
+ psValidate(draft,lessonId);psApplyCuts(draft,src,checked);
+ // psSubtract rounds to milliseconds; never let rounding exceed the analyzed source boundary.
+ for(const clip of draft.clips.filter(x=>x.source===sourceId))clip.end=Math.min(clip.end,duration);
+ psValidate(draft,lessonId);
+ if(!draft.clips.length)throw Error('Os cortes selecionados removeriam toda a montagem.');
+ return {clips:draft.clips,duration,previous,adjusted:Math.abs(previous-duration)>.001}
+}
 function psMacPreview(left,m,p,source,current,video,draw){const sid=p.session_id,f=m.files.get(sid+':'+source.id);if(f||!psMac.info||!psTok.get(sid))return;
  const done=psJobsOf(sid,'proxy',source.id).find(j=>j.status==='concluido'),run=psJobsOf(sid,'proxy',source.id).find(j=>PS_ACTIVE.includes(j.status));
  if(done){video.src=psMedia(sid,'proxy/'+source.id+'.mp4');video.onloadedmetadata=()=>{video.currentTime=current.start};video.ontimeupdate=()=>{if(video.currentTime>=current.end){video.pause();video.currentTime=current.end}};
@@ -734,7 +762,7 @@ function psMacSource(c,l,m,p,s,draw){const sid=p.session_id;if(!psMac.info||!psT
     r.append(cb,document.createTextNode(' '+(PS_TIPO[g.tipo]||g.tipo)+' · '+psClock(g.inicio)+' → '+psClock(g.fim)+' · '+g.acao+' · '+g.motivo+(g.protegido?' · PROTEGIDA':'')+' · confiança '+g.confianca));d.append(r);picks.push([g,cb])}
    const acts=make('div','','action-row');d.append(acts);btn(acts,'Aplicar selecionadas à montagem',()=>{const cuts=picks.filter(([g,cb])=>cb.checked).map(([g])=>g);if(!cuts.length)throw Error('Marque ao menos uma sugestão.');
     if(!confirm('Aplicar '+cuts.length+' corte(s) em '+s.id+'? Os trechos desta fonte serão divididos; o vídeo original não muda e você pode restaurar uma versão salva.'))return;
-    const old=JSON.parse(JSON.stringify(p.clips)),oldDur=s.duration;try{if(Math.abs(s.duration-an.duracao)>0.05)s.duration=an.duracao;psApplyCuts(p,s,cuts);psValidate(p,l.id)}catch(e){p.clips=old;s.duration=oldDur;throw e}m.dirty=!psStore(l,m);draw();alertMsg(cuts.length+' corte(s) aplicados ao rascunho. Revise a montagem.')},'primary');
+    const result=psApplyAnalyzedCuts(p,s.id,an.duracao,cuts,l.id);s.duration=result.duration;p.clips=result.clips;m.selected=null;m.dirty=!psStore(l,m);draw();alertMsg(cuts.length+' corte(s) aplicados ao rascunho.'+(result.adjusted?' Duração reconciliada: '+result.previous.toFixed(3)+' → '+result.duration.toFixed(3)+' s.':'')+' Revise a montagem.')},'primary');
    d.append(make('p',an.aviso,'ps-note'));box.append(d)}
   if(tr){const d=make('details');d.append(make('summary','Transcrição local · '+tr.modelo+' · '+tr.segmentos.length+' segmentos'+(tr.semelhanca_com_roteiro!=null?' · semelhança com o roteiro '+Math.round(tr.semelhanca_com_roteiro*100)+'%':'')));
    const t=make('p',tr.texto);t.style.whiteSpace='pre-wrap';d.append(make('p',tr.status,'ps-note'),t);const acts=make('div','','action-row');d.append(acts);
