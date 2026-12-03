@@ -355,10 +355,10 @@ function bdSessionsList(l){const box=make('div','','bd-report');const local=new 
 
 /* ---------- views em tela cheia: ?bd=director|prompter|remote&s=<sessão> ---------- */
 function bdShell(cls){bdCss();document.body.replaceChildren();const v=make('div','','bd-view '+(cls||''));const n=make('div','','bd-notice');n.id='notice';document.body.append(v,n);return v}
-async function bdBoot(){if(!['director','prompter','remote'].includes(BD_VIEW))return false;
+async function bdBoot(){if(!['director','prompter','remote','tela'].includes(BD_VIEW))return false;
  if(!BD_SID_RE.test(BD_SID)){bdShell().append(make('p','Sessão inválida.','bd-title'));return true}
- document.title=({director:'Director',prompter:'Teleprompter',remote:'CT-MED Remote'})[BD_VIEW]+' · '+BD_SID;
- if(BD_VIEW==='director')await bdDirector(BD_SID);else if(BD_VIEW==='prompter')await bdPrompter(BD_SID);else await bdRemote(BD_SID);return true}
+ document.title=({director:'Director',prompter:'Teleprompter',remote:'CT-MED Remote',tela:'Teleprompter no tablet'})[BD_VIEW]+' · '+BD_SID;
+ if(BD_VIEW==='director')await bdDirector(BD_SID);else if(BD_VIEW==='prompter')await bdPrompter(BD_SID);else if(BD_VIEW==='tela')await bdTela(BD_SID);else await bdRemote(BD_SID);return true}
 function bdClock(iso){if(!iso)return '00:00';const s=Math.max(0,Math.floor((Date.now()-Date.parse(iso))/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function bdRemoteState(st,info){return {session_id:st.session_id,mode:st.mode,status:st.status,state_version:st.state_version,lesson:{code:st.lesson.code,title:st.lesson.title},
  scene_index:st.scene_index,scene_count:st.scene_count,scene:st.scene?{code:st.scene.code,title:st.scene.title,composition:st.scene.composition,status:st.scene.status,recording:(st.scene.recording||'').slice(0,400)}:null,
@@ -416,11 +416,11 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
   box.append(make('p','Mantenha esta janela aberta: ela é a ponte entre o celular/tablet e o Mac.','bd-muted'));
   const act=Object.entries(st.pairings||{});for(const [id,p] of act){const r=make('div','','bd-btns');r.append(make('span','✓ '+(p.device||'controle')+' · até '+new Date(p.expires_at*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),'bd-pill ok'));B(r,'Revogar',()=>revoke(id));box.append(r)}
   for(const p of pend){const r=make('div','','bd-btns');r.append(make('span',(p.device||'dispositivo')+' ('+p.claimed_by+') pediu acesso','bd-pill warn'));B(r,'Aprovar (3 h)',()=>approve(p),'pri');B(r,'Recusar',()=>revoke(p.id));box.append(r)}
-  if(qr&&Date.parse(qr.code_expires_at)>Date.now()){const q=make('div','','bd-qr');q.innerHTML=qr.svg;box.append(q,make('p','Código '+qr.code+' · expira em '+Math.max(0,Math.round((Date.parse(qr.code_expires_at)-Date.now())/1000))+' s','bd-muted'))}
-  const b=make('div','','bd-btns');box.append(b);B(b,act.length?'Parear outro aparelho':'Parear celular/tablet (QR)',newQr,'');return box}
- async function newQr(){const r=checkResult(await db.rpc('intubar_remote_pair_create',{p_session_id:sid}));
+  if(qr&&Date.parse(qr.code_expires_at)>Date.now()){const q=make('div','','bd-qr');q.innerHTML=qr.svg;box.append(q,make('p',(qr.kind==='tela'?'Teleprompter no tablet · ':'Controle remoto · ')+'Código '+qr.code+' · expira em '+Math.max(0,Math.round((Date.parse(qr.code_expires_at)-Date.now())/1000))+' s','bd-muted'))}
+  const b=make('div','','bd-btns');box.append(b);B(b,act.length?'Parear outro controle (QR)':'Parear celular (QR)',()=>newQr('remote'),'');B(b,'Teleprompter no tablet (QR)',()=>newQr('tela'),'','O tablet vira uma tela de teleprompter pelo navegador, comandada pelo Remote');return box}
+ async function newQr(kind){kind=kind==='tela'?'tela':'remote';const r=checkResult(await db.rpc('intubar_remote_pair_create',{p_session_id:sid}));
   if(!window.qrcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=BD_QR_LIB;s.onload=ok;s.onerror=()=>no(Error('Não consegui carregar o gerador de QR.'));document.head.append(s)});
-  const url=location.origin+location.pathname+'?bd=remote&s='+sid+'&c='+r.code,q=window.qrcode(0,'M');q.addData(url);q.make();qr={...r,svg:q.createSvgTag({cellSize:6,margin:2,scalable:true})};
+  const url=location.origin+location.pathname+'?bd='+kind+'&s='+sid+'&c='+r.code,q=window.qrcode(0,'M');q.addData(url);q.make();qr={...r,kind,svg:q.createSvgTag({cellSize:6,margin:2,scalable:true})};
   clearInterval(qrTimer);qrTimer=setInterval(async()=>{await loadPend();if(!qr||Date.parse(qr.code_expires_at)<Date.now()-5000){clearInterval(qrTimer);qr=null}drawRemote()},3000);drawRemote()}
  async function loadPend(){const r=await db.from('intubar_remote_pairings').select('id,device,claimed_by,claimed_at,approved_at,revoked_at').eq('session_id',sid).not('claimed_at','is',null).is('approved_at',null).is('revoked_at',null);
   if(!r.error){const had=pend.length;pend=r.data;if(pend.length&&!had){qr=null;clearInterval(qrTimer)}}}
@@ -451,7 +451,8 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
  try{apply(await bdCall('/director/s/'+sid+'/state'))}catch(e){stage.append(make('p',e.message+' Abra o Director pelo Studio no computador de produção.','bd-title'));return}
  try{info=await bdCall('/director/info');drawTop();drawRight()}catch(e){}
  await bdMirrorCreate(st);
- try{ch=await bdChannel(sid,'director');ch.on('broadcast',{event:'cmd'},onCmd).on('broadcast',{event:'hello'},async m=>{beat();const id=m.payload?.pairing_id;if(id&&!st.pairings?.[id]){await loadPend();drawRemote()}})
+ let rot=null;const sendRoteiro=async id=>{try{if(!rot)rot=await bdCall('/director/s/'+sid+'/roteiro');send('roteiro',{session_id:sid,pairing_id:id,sha:st.manifest_sha256,blocks:rot.map(t=>({index:t.index,code:t.code,title:t.title,narration:t.narration||''}))})}catch(e){console.warn('roteiro',e)}};
+ try{ch=await bdChannel(sid,'director');ch.on('broadcast',{event:'cmd'},onCmd).on('broadcast',{event:'hello'},async m=>{beat();const id=m.payload?.pairing_id;if(id&&!st.pairings?.[id]){await loadPend();drawRemote()}else if(id&&m.payload.want==='roteiro')sendRoteiro(id)})
   .subscribe(async s=>{chOk=s==='SUBSCRIBED';if(chOk){await ch.track({role:'director',at:Date.now()});beat()}drawTop()})}catch(e){console.warn('canal remoto',e)}
  setInterval(async()=>{try{const s=await bdCall('/director/s/'+sid+'/state');warned=false;apply(s);if(st.recording.active){const r=document.getElementById('bd-rec');if(r)r.textContent='● REC '+st.recording.take+' · '+bdClock(st.recording.started_at)}}
   catch(e){if(!warned){warned=true;alertMsg('Serviço local sem resposta: a gravação no OBS continua; verifique o Mac.',true)}}},700);
@@ -531,6 +532,50 @@ async function bdRemote(sid){const v=bdShell('bd-remote');const wrap=make('div',
  setInterval(()=>{hello();draw()},15000);
  setInterval(()=>{const r=document.getElementById('bd-rec');if(r&&st?.recording?.active)r.textContent='● REC '+st.recording.take+' · '+bdClock(st.recording.started_at)},1000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)hello()})}
+/* ---- Teleprompter no tablet (tela virtual pelo navegador) ----
+   O tablet abre ?bd=tela&s=<sessão>, pareia por QR como o CT-MED Remote e só EXIBE: o texto vem da janela do Director (Mac),
+   e cena, pausa, velocidade, fonte e espelho seguem o estado do Mac (comandados pelo Remote ou pelo teclado do Director).
+   A rolagem roda no próprio tablet; pela rede passam só estado e roteiro (canal Realtime privado já existente). Não envia comandos. */
+async function bdTela(sid){const v=bdShell('bd-prompter bd-tela');if(!document.getElementById('bd-tela-css')){const c=document.createElement('style');c.id='bd-tela-css';c.textContent='.bd-tmsg{position:fixed;left:6vw;right:6vw;top:40vh;transform:translateY(-50%);padding:22px 26px;border-radius:18px;background:rgba(10,22,40,.92);border:1px solid rgba(255,255,255,.16);font:600 clamp(18px,3vw,28px)/1.35 system-ui;text-align:center;color:#fff;z-index:5}.bd-tela .bd-pbar{transition:opacity .3s}.bd-tela.idle .bd-pbar{opacity:0}';document.head.append(c)}
+const key='ctmed-tela:'+sid;
+ let mine=null,st=null,ch=null,chOk=false,macSeen=0,blocks=[],roteiroAt=0,y=0,last=0,curIdx=-1,restart=null,idle=0,lock=null,sha=null;
+ try{mine=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+ const ua=navigator.userAgent,dev='Tela · '+((/iPad|Macintosh/.test(ua)&&'ontouchend' in document)?'iPad':/Android/.test(ua)?'Android':/iPhone/.test(ua)?'iPhone':'Navegador')+' · '+displayName;
+ const code=BD_Q.get('c');
+ if(code){history.replaceState(null,'',location.pathname+'?bd=tela&s='+sid);
+  try{const id=checkResult(await db.rpc('intubar_remote_pair_claim',{p_session_id:sid,p_code:code,p_device:dev}));mine={pairing_id:id};localStorage.setItem(key,JSON.stringify(mine))}
+  catch(e){alertMsg('Pareamento: '+(e.message||e),true)}}
+ const sc=make('div','','bd-pscroll'),body=make('div','','bd-ptext'),bar=make('div','','bd-pbar'),line=make('div','','bd-pline'),msg=make('div','','bd-tmsg');sc.append(body);v.append(sc,line,bar,msg);
+ const approved=()=>!!(mine&&st&&st.pairings?.[mine.pairing_id]&&st.pairings[mine.pairing_id].expires_at*1000>Date.now());
+ const macOn=()=>chOk&&Date.now()-macSeen<25000;
+ function status(){let t='';
+  if(!mine)t='Escaneie no Director (Mac) o QR "Teleprompter no tablet".';else if(!chOk)t='Conectando…';else if(!macOn())t='Aguardando o Mac: a janela do Director precisa estar aberta.';
+  else if(!approved())t='Aguardando aprovação no Mac (Director → Controle remoto → Aprovar). Pedido de: '+dev;else if(st.status!=='aberta')t='Sessão encerrada no Mac.';else if(!blocks.length)t='Recebendo o roteiro…';
+  msg.textContent=t;msg.style.display=t?'block':'none';
+  bar.replaceChildren(make('span',st?(st.prompter.paused?'❚❚ pausado':'▶ rolando')+' · vel '+st.prompter.speed+' · fonte '+st.prompter.font+(st.prompter.mirror?' · espelhado':''):'—'),make('span','','bd-sp'),
+   make('span',(macOn()?'● Mac conectado':'○ Mac desconectado')+(st?' · cena '+(st.scene_index+1)+'/'+st.scene_count+(st.recording?.active?' · ● REC':''):'')+' · toque: barra · 2 toques: tela cheia'))}
+ const jump=i=>{const b=blocks[i];if(!b)return;y=b.offsetTop-innerHeight*.38+4;body.style.transform='translateY('+(-y)+'px)'};
+ function draw(){if(!st||!blocks.length){status();return}const p=st.prompter;body.style.fontSize=p.font+'px';sc.style.transform=p.mirror?'scaleX(-1)':'';
+  blocks.forEach((b,i)=>b.classList.toggle('cur',i===st.scene_index));if(st.scene_index!==curIdx||p.restart_at!==restart){curIdx=st.scene_index;restart=p.restart_at;jump(curIdx)}status()}
+ function roteiro(m){const r=m.payload;if(!r||r.session_id!==sid||!mine||r.pairing_id!==mine.pairing_id||!Array.isArray(r.blocks))return;if(r.sha&&r.sha===sha&&blocks.length)return;sha=r.sha||null;
+  body.replaceChildren();for(const t of r.blocks){const b=make('div','','bd-pblock');b.append(make('h4',(t.index+1)+' · '+t.code+' · '+t.title));const p=make('div',t.narration||'(sem fala)');p.style.whiteSpace='pre-wrap';b.append(p);body.append(b)}
+  blocks=[...body.children];roteiroAt=Date.now();curIdx=-1;draw()}
+ const hello=()=>{if(ch&&chOk&&mine)ch.send({type:'broadcast',event:'hello',payload:{pairing_id:mine.pairing_id,device:dev,want:approved()&&!blocks.length?'roteiro':null}}).catch(()=>{})};
+ const tick=t=>{if(st&&blocks.length&&!st.prompter.paused&&st.status==='aberta'&&last){y+=(t-last)/1000*st.prompter.speed*st.prompter.font/40;body.style.transform='translateY('+(-y)+'px)'}last=t;requestAnimationFrame(tick)};requestAnimationFrame(tick);
+ const wake=async()=>{try{if('wakeLock' in navigator&&!lock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}};
+ const show=()=>{v.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>v.classList.add('idle'),3000)};
+ let lastTap=0;v.addEventListener('click',()=>{const n=Date.now();if(n-lastTap<350){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}lastTap=n;show();wake()});
+ addEventListener('resize',()=>{curIdx=-1;draw()});document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();hello()}});
+ status();show();wake();if(!mine)return;
+ try{ch=await bdChannel(sid,'tela');
+  ch.on('broadcast',{event:'state'},m=>{if(!m.payload||m.payload.session_id!==sid)return;const first=!st;st=m.payload;macSeen=Date.now();if(approved()&&!blocks.length&&(first||Date.now()-roteiroAt>3000))hello();draw()})
+   .on('broadcast',{event:'roteiro'},roteiro)
+   .on('broadcast',{event:'pairing'},m=>{if(m.payload?.pairing_id!==mine?.pairing_id)return;if(m.payload.status==='revogado'){localStorage.removeItem(key);mine=null;blocks=[];body.replaceChildren();alertMsg('Acesso revogado no Mac.',true);status()}else hello()})
+   .on('presence',{event:'sync'},()=>{if(Object.values(ch.presenceState()).flat().some(x=>x.role==='director'))macSeen=Date.now();status()})
+   .subscribe(async s=>{chOk=s==='SUBSCRIBED';if(chOk){await ch.track({role:'tela',pairing_id:mine?.pairing_id,at:Date.now()});hello()}status()})}
+ catch(e){alertMsg('Canal indisponível: '+e.message,true)}
+ setInterval(()=>{if(mine&&(!blocks.length||Date.now()-roteiroAt>15000))hello();status()},5000)}
+/* ---- fim Teleprompter no tablet ---- */
 /* ---- fim Broadcast Director + CT-MED Remote ---- */
 
 /* ---- Post Studio 3.1 · local-first, non-destructive draft ---- */
@@ -730,7 +775,7 @@ function ps3Captions(box,l,m,p,draw){const sid=p.session_id,alvos=[...p.sources.
  left.append(make('p','Prévia aproximada. A legenda queimada usa a faixa Glass Broadcast: [76,1720], Inter 38 px, ≤ 2 linhas de 42 caracteres.','ps-note'));
  const probs={};for(const pr of c.problemas||[])(probs[pr.item]=probs[pr.item]||[]).push(pr);
  c.edit.forEach((it,i)=>{const r=make('div','','ps-clip');r.style.gridTemplateColumns='auto 1fr 1fr';const go=make('button','▶ '+psClock(it.inicio));go.onclick=()=>{if(video){video.currentTime=it.inicio;video.play()}};
-  const a=field(r,'Início (s)',it.inicio,'input'),b=field(r,'Fim (s)',it.fim,'input');a.type=b.type='number';a.step=b.step='0.01';a.oninput=()=>{it.inicio=Number(a.value);c.dirty=true};b.oninput=()=>{it.fim=Number(b.value);c.dirty=true};r.prepend(go);
+  const a=field(r,'Início (s)',String(it.inicio),'input'),b=field(r,'Fim (s)',String(it.fim),'input');a.type=b.type='number';a.step=b.step='0.01';a.oninput=()=>{it.inicio=Number(a.value);c.dirty=true};b.oninput=()=>{it.fim=Number(b.value);c.dirty=true};r.prepend(go);
   const tl=make('label','Texto (Enter = nova linha)');tl.style.gridColumn='1/-1';const ta=document.createElement('textarea');ta.rows=2;ta.value=it.texto;tl.append(ta);r.append(tl);
   const warn=make('p','','ps-note');warn.style.gridColumn='1/-1';const chk=()=>{const ls=ta.value.split('\n'),d=it.fim-it.inicio,w=[];if(ls.length>2)w.push(ls.length+' linhas');ls.forEach(x=>{if(x.length>42)w.push('linha com '+x.length+' caracteres')});if(d<1)w.push('menos de 1 s');if(d>7)w.push('mais de 7 s');
    warn.textContent=[...w,...(probs[i]||[]).filter(x=>x.nivel!=='erro').map(x=>x.msg)].join(' · ');warn.style.color=w.length?'#ff9b9b':''};ta.oninput=()=>{it.texto=ta.value;c.dirty=true;chk()};chk();r.append(warn);
@@ -740,14 +785,14 @@ function ps3Captions(box,l,m,p,draw){const sid=p.session_id,alvos=[...p.sources.
   if(i+1<c.edit.length)btn(ra,'Juntar com a próxima',()=>{const n=c.edit[i+1];c.edit.splice(i,2,{...it,fim:n.fim,texto:(it.texto+' '+n.texto).replace(/\s+/g,' ').trim(),destaques:[...(it.destaques||[]),...(n.destaques||[])].slice(0,3)});c.dirty=true;draw()});
   btn(ra,'Excluir',()=>{c.edit.splice(i,1);c.dirty=true;draw()});right.append(r)});
  const sv=make('div','','action-row');right.append(sv);
- btn(sv,'Salvar nova versão',async()=>{ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{itens:c.edit,base_versao:c.versao});ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));alertMsg('Legendas salvas como v'+String(ps3.cap.versao).padStart(3,'0')+'.');draw()});
+ btn(sv,'Salvar nova versão',async()=>{ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{itens:c.edit,base_versao:c.versao});ps3.cap.versoes=[...(c.versoes||[]),ps3.cap.versao];ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));alertMsg('Legendas salvas como v'+String(ps3.cap.versao).padStart(3,'0')+'.');draw()});
  btn(sv,'Salvar e marcar como revisada',async()=>{if(!confirm('Confirmar revisão humana destas legendas (termos, drogas, números e unidades conferidos)?'))return;
-  ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{itens:c.edit,base_versao:c.versao,revisada:true},true);ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));alertMsg('Revisão registrada (v'+String(ps3.cap.versao).padStart(3,'0')+').');draw()},'primary');
+  ps3.cap=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo,'POST',{itens:c.edit,base_versao:c.versao,revisada:true},true);ps3.cap.versoes=[...(c.versoes||[]),ps3.cap.versao];ps3.cap.edit=JSON.parse(JSON.stringify(ps3.cap.itens));alertMsg('Revisão registrada (v'+String(ps3.cap.versao).padStart(3,'0')+').');draw()},'primary');
  for(const f of ['srt','vtt'])btn(sv,'Baixar '+f.toUpperCase(),async()=>{const t=await ps3Call('/post/x/s/'+sid+'/legendas/'+ps3.capAlvo+'?v='+c.versao+'&formato='+f);const u=URL.createObjectURL(new Blob([t],{type:'text/plain'})),a=make('a');a.href=u;a.download=sid+'-'+ps3.capAlvo.replace(':','_')+'-v'+c.versao+(c.revisao.status==='revisada'?'':'-RASCUNHO')+'.'+f;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)})}
 
 function ps3Motion(box,l,m,p,draw){const st=ps3.mk||(ps3.mk={tpl:'lower_third',campos:{}}); const les=lessons.find(x=>x.id===l.id);const sel=choose(box,'Peça',st.tpl,Object.entries(PS3_TPL));sel.onchange=()=>{st.tpl=sel.value;draw()};
  const md=ps3.models?.[st.tpl];if(md){box.append(make('p',md.nota+' · '+md.duracao_s+' s · '+(md.opaco?'quadro inteiro':'sobreposição com transparência'),'ps-note'));
-  const defs={abertura:{titulo:les?.title||''},encerramento:{}};for(const k of [...md.campos,...md.opcionais]){if(st.campos[k]==null)st.campos[k]=(defs[st.tpl]||{})[k]||'';const f=field(box,PS3_CAMPO[k]||k,st.campos[k],'input');f.oninput=()=>{st.campos[k]=f.value}}}
+  const defs={abertura:{titulo:(les?.title||'').replace(/^\s*AULA\s*\d+\s*[-–—:]\s*/i,'')},encerramento:{}};for(const k of [...md.campos,...md.opcionais]){if(st.campos[k]==null)st.campos[k]=(defs[st.tpl]||{})[k]||'';const f=field(box,PS3_CAMPO[k]||k,st.campos[k],'input');f.oninput=()=>{st.campos[k]=f.value}}}
  btn(box,'Renderizar no Mac',async()=>{await ps3Job('motion',{template:st.tpl,campos:Object.fromEntries(Object.entries(st.campos).filter(([k,v])=>v&&[...md.campos,...md.opcionais].includes(k)))});ps3.t=0;draw()},'primary');
  box.append(make('p','Peças no padrão Glass Broadcast RC3 (proposta; aprovação estética de Gil e Diego). Nenhum texto é inventado: tudo vem destes campos ou do Studio.','ps-note'));
  const grid=make('div','','ps-stats');box.append(grid);for(const j of ps3.motion.slice(0,12)){const c=make('div','','ps-stat');c.append(make('strong',PS3_TPL[j.template]||j.template),make('p',Object.values(j.campos||{}).join(' · '),'ps-note'),make('p',PS_STATUS[j.status]+(j.erro?' · '+j.erro:''),'ps-note'));
@@ -761,7 +806,7 @@ function ps3Finish(box,l,m,p,draw){const st=ps3.fin||(ps3.fin={base:'',abertura:
  const mk=t=>ps3.motion.filter(j=>j.status==='concluido'&&j.template===t).map(j=>[j.id,Object.values(j.campos).join(' · ')+' · '+new Date(j.created_at).toLocaleTimeString('pt-BR')]);
  const a=choose(box,'Abertura',st.abertura,[['','sem abertura'],...mk('abertura')]);a.onchange=()=>{st.abertura=a.value};
  const e=choose(box,'Encerramento',st.encerramento,[['','sem encerramento'],...mk('encerramento')]);e.onchange=()=>{st.encerramento=e.value};
- box.append(make('h4','Lower thirds'));st.lts.forEach((x,i)=>{const r=make('div','','action-row');const s=choose(r,'Peça',x.motion,[['','—'],...mk('lower_third')]);s.onchange=()=>{x.motion=s.value};const t=field(r,'Em (s)',x.at);t.type='number';t.step='0.1';t.oninput=()=>{x.at=Number(t.value)};btn(r,'Remover',()=>{st.lts.splice(i,1);draw()});box.append(r)});
+ box.append(make('h4','Lower thirds'));st.lts.forEach((x,i)=>{const r=make('div','','action-row');const s=choose(r,'Peça',x.motion,[['','—'],...mk('lower_third')]);s.onchange=()=>{x.motion=s.value};const t=field(r,'Em (s)',String(x.at));t.type='number';t.step='0.1';t.oninput=()=>{x.at=Number(t.value)};btn(r,'Remover',()=>{st.lts.splice(i,1);draw()});box.append(r)});
  btn(box,'Adicionar lower third',()=>{st.lts.push({motion:'',at:0});draw()});
  if(st.base){const lg=choose(box,'Legendas',st.leg,[['','sem legendas'],...(ps3.legv?.[st.base]||[]).map(v=>[String(v.v),'v'+String(v.v).padStart(3,'0')+' · '+v.s])]);lg.onchange=()=>{st.leg=lg.value};
   if(!ps3.legv?.[st.base]){(ps3.legv=ps3.legv||{})[st.base]=[];ps3Call('/post/x/s/'+ps3.sid+'/legendas/'+st.base).then(d=>{ps3.legv[st.base]=(d.versoes||[]).map(v=>({v,s:v===d.versao?d.revisao.status:'versão anterior'}));draw()}).catch(()=>{})}
@@ -777,7 +822,7 @@ function ps3Marketing(box,l,m,p,draw){const st=ps3.mkt||(ps3.mkt={alvo:'',sel:nu
  if(last){const cs=last.resultado.sugestoes||[];if(!cs.length)box.append(make('p','Nenhum trecho de 20–60 s com frase completa e gancho. Escolha o trecho manualmente abaixo.','ps-note'));
   for(const c of cs){const r=make('div','','ps-source');r.append(make('strong',c.id+' · '+psClock(c.inicio)+' → '+psClock(c.fim)+' · '+c.duracao+' s · pontuação '+c.pontuacao),make('p','“'+c.gancho+'”',''),make('p',(c.termos.length?'termos: '+c.termos.join(', ')+' · ':'')+c.fala_pct+'% fala'+(c.alertas.length?' · ⚠ '+c.alertas.join('; '):''),'ps-note'));
    btn(r,'Ver',()=>{if(video){video.currentTime=c.inicio;video.play()}});btn(r,'Usar este trecho',()=>{st.sel={inicio:c.inicio,fim:c.fim};st.titulo=st.titulo||c.titulo_sugerido;draw()});box.append(r)}}
- const s=st.sel||(st.sel={inicio:0,fim:30});const row=make('div','','ps-clip');box.append(row);const a=field(row,'Início (s)',s.inicio),b=field(row,'Fim (s)',s.fim);a.type=b.type='number';a.oninput=()=>{s.inicio=Number(a.value)};b.oninput=()=>{s.fim=Number(b.value)};
+ const s=st.sel||(st.sel={inicio:0,fim:30});const row=make('div','','ps-clip');box.append(row);const a=field(row,'Início (s)',String(s.inicio)),b=field(row,'Fim (s)',String(s.fim));a.type=b.type='number';a.oninput=()=>{s.inicio=Number(a.value)};b.oninput=()=>{s.fim=Number(b.value)};
  for(const [k,lb] of [['titulo','Título do corte (gancho)'],['rotulo','Rótulo (opcional)'],['linha','Texto do cartão final'],['url','URL (só se autorizada)']]){const f=field(box,lb,st[k]);f.oninput=()=>{st[k]=f.value}}
  const lgs=(ps3.legv?.[st.alvo]||[]);if(!ps3.legv?.[st.alvo]){(ps3.legv=ps3.legv||{})[st.alvo]=[];ps3Call('/post/x/s/'+ps3.sid+'/legendas/'+st.alvo).then(d=>{ps3.legv[st.alvo]=(d.versoes||[]).map(v=>({v,s:v===d.versao?d.revisao.status:'versão anterior'}));draw()}).catch(()=>{})}
  const lg=choose(box,'Legendas queimadas (versão revisada)',st.leg,[['','sem legenda'],...lgs.filter(x=>x.s==='revisada').map(x=>[String(x.v),'v'+String(x.v).padStart(3,'0')])]);lg.onchange=()=>{st.leg=lg.value};
@@ -809,10 +854,10 @@ function pubCard(e,l){const c=make('div','','studio-card');e.append(c);c.append(
  const fj=ps3.jobs.find(j=>j.id===st.final),la=fj?(fj.kind==='acabamento'?fj.base_alvo:'job:'+fj.id):null;
  if(la&&!ps3.legv?.[la]){(ps3.legv=ps3.legv||{})[la]=[];ps3Call('/post/x/s/'+ps3.sid+'/legendas/'+la).then(d=>{ps3.legv[la]=(d.versoes||[]).map(v=>({v,s:v===d.versao?d.revisao.status:'versão anterior'}));redraw()}).catch(()=>{})}
  const lg=choose(c,'Legendas revisadas',st.leg,[['','— escolher —'],...(ps3.legv?.[la]||[]).filter(x=>x.s==='revisada').map(x=>[String(x.v),'v'+String(x.v).padStart(3,'0')])]);lg.onchange=()=>{st.leg=lg.value;ps3.req=null;redraw()};
- const cp=field(c,'Capa: instante do vídeo (s)',st.capa);cp.type='number';cp.oninput=()=>{st.capa=Number(cp.value)};
+ const cp=field(c,'Capa: instante do vídeo (s)',String(st.capa));cp.type='number';cp.oninput=()=>{st.capa=Number(cp.value)};
  const se=ps3.sessions.find(x=>x.session_id===ps3.sid);if(se?.mode!=='gravacao'){const lb=make('label','Gerar pacote de ENSAIO (não publicável) para conferência','studio-check'),cb=document.createElement('input');cb.type='checkbox';cb.checked=st.ensaio;cb.onchange=()=>{st.ensaio=cb.checked;ps3.req=null;redraw()};lb.prepend(cb);c.append(lb)}
  if(st.final&&st.qc&&!ps3.req){ps3.req={loading:true};ps3Call('/post/x/s/'+ps3.sid+'/requisitos?final='+st.final+'&qc='+st.qc+'&legendas_versao='+(st.leg||'')+(st.ensaio?'&allow_ensaio=1':'')).then(d=>{ps3.req=d;redraw()})}
- if(ps3.req?.requisitos){const ul=make('div');c.append(ul);for(const g of ps3.req.requisitos)ul.append(make('p',(g.ok?'✓ ':'✗ ')+g.requisito+(g.detalhe?' · '+g.detalhe:''),g.ok?'':'notice'))}
+ if(ps3.req?.requisitos){const ul=make('div');c.append(ul);for(const g of ps3.req.requisitos){const ens=g.ok&&/^modo de grava/.test(g.requisito)&&/ensaio/i.test(g.detalhe||'');ul.append(make('p',(g.ok?'✓ ':'✗ ')+(ens?'ensaio autorizado (pacote NÃO publicável)':g.requisito+(g.detalhe?' · '+g.detalhe:'')),g.ok?'':'notice'))}}
  btn(c,'Gerar pacote no Mac',async()=>{if(!confirm('Gerar o pacote de publicação desta aula? Ele não será publicado automaticamente.'))return;await ps3Job('pacote',{final:st.final,qc:st.qc,legendas_versao:st.leg?Number(st.leg):null,capa_s:st.capa,allow_ensaio:st.ensaio},true);ps3.t=0;redraw()},'primary').disabled=!ps3.req?.ok;
  for(const j of ps3.jobs.filter(j=>j.kind==='pacote').slice(0,5))c.append(make('p','Pacote · '+(PS_STATUS[j.status]||j.status)+(j.resultado?' · v'+String(j.resultado.versao).padStart(2,'0')+' · '+j.resultado.status+' · '+j.resultado.directory:'')+(j.erro?' · '+j.erro:''),'ps-note'))}
 /* ---- fim Post Studio · entrega 3 ---- */
