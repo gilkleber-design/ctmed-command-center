@@ -290,6 +290,37 @@ function bdCss(){if(document.getElementById('bd-css'))return;const s=document.cr
 .bd-recbtn{width:100%;min-height:76px;font-size:20px!important;border-radius:18px!important}
 .bd-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5484d;margin-right:6px}.bd-dot.ok{background:#59d39a}
 @media (max-width:1100px){.bd-grid{grid-template-columns:200px minmax(0,1fr) 340px}}
+
+/* Director · Premium control room. Scoped: does not change tablet/remote or clean output. */
+#work .bd-card{padding:0!important;overflow:hidden}
+.bd-launch-hero{padding:24px 26px;background:radial-gradient(ellipse at 100% 0,#477bad3d,transparent 62%),linear-gradient(120deg,#1f3d58,#14283f 55%,#0f1e31);border-bottom:1px solid #a3c7e52a}
+.bd-launch-hero h3{font-size:clamp(23px,3vw,31px);margin:4px 0 6px;letter-spacing:-.9px}.bd-launch-hero p{margin:0;max-width:700px}
+.bd-launch-body{padding:22px 26px}.bd-launch-status{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:18px}
+.bd-launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.bd-launch-step{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:10px;padding:17px;border:1px solid #a3c7e529;border-radius:13px;background:linear-gradient(145deg,#1c324a,#101e30)}
+.bd-launch-step.bd-rehearse{border-color:#ff8c3255;background:radial-gradient(ellipse at 100% 0,#ff8c3219,transparent 65%),linear-gradient(145deg,#23384a,#14243a)}
+.bd-launch-step .section-kicker{color:#ffb681;margin:0}.bd-launch-step strong{font-size:16px;line-height:1.35}.bd-launch-step p{font-size:12px;margin:0 0 4px;flex:1}.bd-launch-step button{width:100%;min-height:44px;line-height:1.35}.bd-launch-footer{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0 0;padding-top:15px;border-top:1px solid #a3c7e522}.bd-launch-body .bd-report{padding:15px;border-radius:12px;background:#0a1423;border:1px solid #a3c7e522;margin-top:15px}
+.bd-director{display:flex;flex-direction:column;background:radial-gradient(ellipse at 55% -15%,#254d713f,transparent 58%),#080f1b;color:#f4f7fb;--dir-line:#9ec4e427;--dir-panel:#101d30;--dir-muted:#a4b5ca}
+.bd-director .bd-top{flex:none;min-height:64px;padding:13px 19px;gap:8px;flex-wrap:wrap;background:linear-gradient(115deg,#182d43,#0c1727 70%);border-bottom:1px solid var(--dir-line);box-shadow:0 6px 26px #0004;z-index:3}
+.bd-director .bd-brand{font-size:16px;letter-spacing:.035em;margin-right:7px}.bd-director .bd-pill{font-size:11px;border-radius:7px;background:#13263a;padding:8px 10px;line-height:1.25}.bd-director .bd-pill.recon{background:#a4232e}.bd-director .bd-lesson-pill{max-width:min(34vw,420px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-director .bd-grid{flex:1;min-height:0;height:auto;grid-template-columns:clamp(180px,17vw,250px) minmax(0,1fr) clamp(285px,27vw,380px);gap:12px;padding:12px}
+.bd-director .bd-col{padding:14px;border:1px solid var(--dir-line);border-radius:14px;background:linear-gradient(155deg,#16273b,#0f1b2d 65%);box-shadow:0 12px 30px #0002;scrollbar-width:thin}
+.bd-director .bd-h{color:#a8bdd5;font:650 10px/1.3 system-ui;letter-spacing:.13em;margin:17px 0 8px}.bd-director .bd-h:first-child{margin-top:0}
+.bd-director .bd-scn{display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;align-items:start;padding:11px!important;border-radius:10px!important;background:#132238;border-color:#a3c7e51b;margin-bottom:8px;min-width:0}
+.bd-director .bd-scn.cur{background:linear-gradient(125deg,#324b62,#1e3047)!important;box-shadow:inset 3px 0 #ff8c32;border-color:#ff8c3266!important}.bd-scnum{display:grid;place-items:center;height:32px;border-radius:8px;background:#203850;color:#a9c5df;font:700 12px/1 system-ui}.bd-scn.cur .bd-scnum{background:#ff8c3222;color:#ffb681}.bd-sccopy{min-width:0;display:grid;gap:3px}.bd-sccopy strong{font-size:11px;color:#ffb681;overflow-wrap:anywhere}.bd-sccopy small{font-size:12px;line-height:1.4;color:#edf3fa;overflow-wrap:anywhere}.bd-sccopy small:last-child{font-size:10px;color:#9fb3c9}
+.bd-dir-center{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}.bd-dir-monitor{display:flex;flex-direction:column;min-height:0;flex:1;border:1px solid var(--dir-line);border-radius:15px;overflow:hidden;background:#070c14;box-shadow:0 12px 32px #0004}
+.bd-dir-monitor-head{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:11px 13px;background:linear-gradient(125deg,#21354b,#142339);border-bottom:1px solid var(--dir-line)}.bd-dir-monitor-head .bd-h{margin:0;color:#ffb681}.bd-dir-monitor-head .bd-muted{font-size:11px;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+.bd-director .bd-stage{flex:1;min-height:0;border:0;border-radius:0;background:radial-gradient(ellipse at center,#1c2a3b 0,#060b13 75%)}
+.bd-dir-monitor-foot{padding:7px 12px;background:#101c2c;border-top:1px solid var(--dir-line);color:#9fb4ca;font-size:10px;text-align:center}
+.bd-dir-deck{flex:none;padding:12px;border:1px solid var(--dir-line);border-radius:14px;background:linear-gradient(145deg,#1c3148,#101d30);box-shadow:0 12px 28px #0003}
+.bd-dir-deck .bd-h{margin:0 0 6px}.bd-dir-deck-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:9px}.bd-dir-deck .bd-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.bd-dir-deck .bd-btns.bd-dir-rec{grid-template-columns:1fr}.bd-dir-deck .bd-dir-marks{margin-top:8px;padding-top:8px;border-top:1px solid var(--dir-line)}
+.bd-director button{border-radius:9px;font-size:12px;padding:10px 9px;line-height:1.35;box-shadow:inset 0 1px #ffffff08;min-width:0;white-space:normal}.bd-director button.pri{background:linear-gradient(135deg,#ffae6b,#ff8c32);border-color:#ffb77c88;color:#101923}.bd-director button.rec{background:linear-gradient(145deg,#c53a45,#991c2b);color:#fff;border-color:#ff7a7e55}.bd-director button.on{outline:0;box-shadow:inset 0 -2px #ff8c32;border-color:#ff8c3266;background:#ff8c3221;color:#ffd2af}
+.bd-director .bd-title{font-size:18px;font-weight:650;letter-spacing:-.4px;line-height:1.4;overflow-wrap:anywhere}.bd-director .bd-muted{font-size:12px;color:var(--dir-muted);line-height:1.55;overflow-wrap:anywhere}.bd-director .bd-text{padding:13px 14px;line-height:1.7;background:#0a1525;border:1px solid #a3c7e51b;font-size:14px;color:#e0eaf5;overflow-wrap:anywhere}
+.bd-dir-shortcuts{display:flex;gap:5px;position:sticky;top:-14px;z-index:2;padding:9px 0;background:#142338;box-shadow:0 5px 10px #0f1b2d88;margin:0 0 10px}.bd-dir-shortcuts button{flex:1;font-size:11px;padding:8px 4px}
+.bd-dir-section{padding:13px;border:1px solid #a3c7e51e;border-radius:11px;background:#0c1829;margin:0 0 11px;scroll-margin-top:57px}.bd-dir-section .bd-h:first-child{margin-top:0}.bd-dir-section p{margin:5px 0 9px}.bd-dir-section .bd-btns{gap:6px}.bd-dir-section .bd-btns button{flex:1 1 90px}.bd-dir-section .bd-qr{max-width:100%}.bd-dir-section .bd-qr svg{width:min(220px,100%);height:auto;aspect-ratio:1}.bd-dir-section .bd-pill{white-space:normal;overflow-wrap:anywhere}
+.bd-dir-sequence-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 10px}.bd-dir-sequence-head .bd-h{margin:0}.bd-dir-sequence-head small{font-size:11px;color:#ffb681}.bd-dir-progress{height:4px;background:#24384f;border-radius:6px;overflow:hidden;margin:0 0 14px}.bd-dir-progress span{display:block;height:100%;background:#ff8c32;border-radius:6px}
+@media(max-width:1100px){.bd-launch-grid{grid-template-columns:1fr}.bd-launch-step{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,35%);gap:6px 12px}.bd-launch-step .section-kicker,.bd-launch-step strong,.bd-launch-step p{grid-column:1}.bd-launch-step button{grid-column:2;grid-row:1/4;align-self:center}.bd-director .bd-grid{grid-template-columns:175px minmax(0,1fr) 285px;gap:8px;padding:8px}.bd-director .bd-col{padding:11px}.bd-dir-deck-row{grid-template-columns:1fr}.bd-dir-deck{padding:9px}.bd-dir-deck .bd-dir-marks{margin-top:6px;padding-top:6px}.bd-director .bd-lesson-pill{max-width:38vw}.bd-dir-shortcuts{top:-11px}}
+@media(max-width:790px){.bd-director{overflow:auto;display:block}.bd-director .bd-top{position:sticky;top:0}.bd-director .bd-grid{display:flex;flex-direction:column;height:auto;min-height:0}.bd-director .bd-grid>.bd-dir-center{order:-1}.bd-dir-monitor{min-height:490px;min-height:min(66vh,580px)}.bd-director .bd-col{overflow:visible}.bd-director .bd-lesson-pill{max-width:100%;white-space:normal}.bd-dir-shortcuts{position:static}.bd-dir-section{scroll-margin-top:130px}.bd-launch-hero,.bd-launch-body{padding:17px}.bd-launch-step{display:flex}.bd-launch-step button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.bd-director .bd-pill.recon{animation:none}}
 `;document.head.append(s)}
 const bdLessonScenes=l=>scenes.filter(s=>s.lesson_id===l.id&&s.status!=='arquivada').sort((a,b)=>a.position-b.position);
 function bdPayload(l,mode,dry){const ls=bdLessonScenes(l);if(!ls.length)throw Error('Aula sem cenas no storyboard.');
@@ -312,25 +343,23 @@ function bdOpen(view,sid,w){const u=location.pathname+'?bd='+view+'&s='+encodeUR
 async function bdMirrorCreate(st){const r=await db.from('intubar_broadcast_sessions').insert({id:st.session_id,lesson_id:st.lesson.id,lesson_code:st.lesson.code,mode:st.mode,computer:bdInfo.data?.computador||'ctmed-studio-master',
   manifest_sha256:st.manifest_sha256,status:st.status,state_version:st.state_version,scene_index:st.scene_index,scene_count:st.scene_count,recording:!!st.recording.active,created_by:actor});
  if(r.error&&r.error.code!=='23505')console.warn('espelho da sessão',r.error)}
-function bdCard(e,l){bdCss();const c=make('div','','studio-card bd-card');c.append(make('h3','Broadcast Director'));
- c.append(make('p','Apresentação executável da aula: cenas na ordem aprovada, saída limpa no OBS, teleprompter e controle remoto. O Mac de produção executa; nada é aprovado nem publicado por aqui.','muted'));
+function bdCard(e,l){bdCss();const c=make('div','','studio-card bd-card'),hero=make('div','','bd-launch-hero'),body=make('div','','bd-launch-body');
+ hero.append(make('div','ESTÚDIO DE GRAVAÇÃO · intubAR','section-kicker'),make('h3','Broadcast Director'),make('p','Prepare os materiais, ensaie com o OBS e grave os takes em um ambiente integrado. Nenhum ensaio é publicado automaticamente.','muted'));c.append(hero,body);
  if(bdInfo.lessonId!==l.id||Date.now()-bdInfo.t>15000)bdRefresh(l);
- const st=make('div','','action-row');c.append(st);
+ const st=make('div','','bd-launch-status');body.append(st);
  if(bdInfo.reach===null||bdInfo.lessonId!==l.id)st.append(make('span','Procurando o serviço local do Mac…','muted'));
- else if(!bdInfo.reach)st.append(make('span','Preparar, ensaiar e gravar: só no Studio aberto no computador de produção (ctmed-studio-master). Sessões e takes já registrados aparecem abaixo.','muted'));
- else{const d=bdInfo.data;st.append(make('span','Computador '+d.computador,'approval-chip ok'),make('span','OBS '+(d.obs?.conectado?'conectado':'desconectado'),'approval-chip'+(d.obs?.conectado?' ok':' bad')),
-  make('span','Disco livre '+d.disco_livre_gb+' GB','approval-chip'+(d.disco_livre_gb>=d.minimo_gb?' ok':' bad')))}
- const acts=make('div','','action-row');c.append(acts);const ok=bdInfo.reach===true,open=bdInfo.sessions.find(s=>s.status==='aberta');
- const b1=btn(acts,'Preparar aula para gravação',()=>bdCheck(l),'primary');
- const b2=btn(acts,'Abrir Broadcast Director',()=>{if(!open)throw Error('Nenhuma sessão aberta desta aula. Use "Ensaiar aula" ou "Iniciar sessão de gravação".');bdOpen('director',open.session_id)});
- const b3=btn(acts,'Ensaiar aula',()=>bdStart(l,'ensaio'));
- const b4=btn(acts,'Iniciar sessão de gravação',()=>bdStart(l,'gravacao'));
- btn(acts,bdInfo.showSessions?'Ocultar sessões e takes':'Sessões e takes',async()=>{bdInfo.showSessions=!bdInfo.showSessions;if(bdInfo.showSessions){bdInfo.t=0;await bdRefresh(l)}renderEditor()});
- for(const b of [b1,b2,b3,b4])b.disabled=!ok;if(ok&&!open)b2.disabled=true;
- if(!approved(l))c.append(make('p','Consenso científico pendente: ensaio liberado (com candidatos sinalizados); gravação definitiva bloqueada.','notice'));
- if(bdInfo.check&&bdInfo.check.lesson===l.id)c.append(bdReport(bdInfo.check));
- if(bdInfo.showSessions)c.append(bdSessionsList(l));
- e.append(c)}
+ else if(!bdInfo.reach)st.append(make('span','Mac de produção indisponível. Sessões já registradas podem ser consultadas abaixo.','notice'));
+ else{const d=bdInfo.data;st.append(make('span','Computador '+d.computador,'approval-chip ok'),make('span','OBS '+(d.obs?.conectado?'conectado':'desconectado'),'approval-chip'+(d.obs?.conectado?' ok':' bad')),make('span','Disco livre '+d.disco_livre_gb+' GB','approval-chip'+(d.disco_livre_gb>=d.minimo_gb?' ok':' bad')))}
+ const acts=make('div','','bd-launch-grid');body.append(acts);const ok=bdInfo.reach===true&&bdInfo.lessonId===l.id,open=ok&&bdInfo.sessions.find(s=>s.status==='aberta');
+ function step(n,title,desc,label,fn,highlight){const a=make('section','','bd-launch-step'+(highlight?' bd-rehearse':''));a.append(make('div',n,'section-kicker'),make('strong',title),make('p',desc,'muted'));const b=btn(a,label,fn,highlight?'primary':'');b.disabled=!ok;acts.append(a);return b}
+ step('01 / CONFERÊNCIA','Preparar materiais','Verifique versões, aprovações, integridade dos arquivos e espaço em disco.','Preparar aula para gravação',()=>bdCheck(l),false);
+ step('02 / ENSAIO','Testar a apresentação','Abra a sala de controle com slides, câmera, teleprompter e Remote. Takes de teste não são publicáveis.','Ensaiar aula',()=>bdStart(l,'ensaio'),true);
+ step('03 / PRODUÇÃO','Gravar aula definitiva','Sessão vinculada a um manifesto imutável. Exige as aprovações e verificações do sistema.','Iniciar sessão de gravação',()=>bdStart(l,'gravacao'),false);
+ const footer=make('div','','bd-launch-footer');body.append(footer);const b2=btn(footer,'Abrir Broadcast Director',()=>{if(!open)throw Error('Nenhuma sessão aberta desta aula.');bdOpen('director',open.session_id)},open?'primary':'');b2.disabled=!open;
+ btn(footer,bdInfo.showSessions?'Ocultar sessões e takes':'Sessões e takes',async()=>{bdInfo.showSessions=!bdInfo.showSessions;if(bdInfo.showSessions){bdInfo.t=0;await bdRefresh(l)}renderEditor()});
+ if(!approved(l))body.append(make('p','Consenso científico pendente: ensaio liberado (com candidatos sinalizados); gravação definitiva bloqueada.','notice'));
+ if(bdInfo.check&&bdInfo.check.lesson===l.id)body.append(bdReport(bdInfo.check));
+ if(bdInfo.showSessions)body.append(bdSessionsList(l));e.append(c)}
 function bdReport(r){const box=make('div','','bd-report');
  box.append(make('strong',r.ok?(r.mode==='gravacao'?'Pronta para gravação definitiva':'Pronta para ensaio'):(r.mode==='gravacao'?'Gravação definitiva bloqueada':'Ensaio bloqueado')));
  box.append(make('span','Conferido em '+new Date(r.t).toLocaleTimeString('pt-BR')+(r.disco_livre_gb!=null?' · disco livre '+r.disco_livre_gb+' GB':'')+' · fonte: masters locais do Mac (nunca as prévias WebP)','muted'));
@@ -367,8 +396,9 @@ function bdRemoteState(st,info){return {session_id:st.session_id,mode:st.mode,st
  pairings:Object.fromEntries(Object.entries(st.pairings||{}).map(([k,v])=>[k,{device:v.device,expires_at:v.expires_at}])),obs:{conectado:!!info?.obs?.conectado,gravando:!!info?.obs?.gravando},t:Date.now()}}
 async function bdChannel(sid,role){await db.realtime.setAuth();return db.channel('ctmed-remote:'+sid,{config:{private:true,broadcast:{self:false},presence:{key:role+'-'+crypto.randomUUID().slice(0,8)}}})}
 
-async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,chOk=false,lastMir=0,lastV=-1,lastBeat=0,qr=null,qrTimer=0,pend=[],warned=false;
- const top=make('div','','bd-top'),grid=make('div','','bd-grid'),left=make('div','','bd-col'),stage=make('div','','bd-stage'),right=make('div','','bd-col');grid.append(left,stage,right);v.append(top,grid);
+async function bdDirector(sid){const v=bdShell('bd-director');let st=null,info=null,ch=null,chOk=false,lastMir=0,lastV=-1,lastBeat=0,qr=null,qrTimer=0,pend=[],warned=false;
+ const top=make('div','','bd-top'),grid=make('div','','bd-grid'),left=make('div','','bd-col'),stage=make('div','','bd-stage'),right=make('div','','bd-col'),center=make('div','','bd-dir-center'),monitor=make('div','','bd-dir-monitor'),monitorHead=make('div','','bd-dir-monitor-head'),deck=make('div','','bd-dir-deck');
+ monitorHead.append(make('div','PRÉVIA DA APRESENTAÇÃO · 9:16','bd-h'));monitor.append(monitorHead,stage,make('div','Saída limpa · sem sobreposições do Director','bd-dir-monitor-foot'));center.append(monitor,deck);grid.append(left,center,right);v.append(top,grid);
  const frame=document.createElement('iframe');frame.className='bd-frame';frame.allow='local-network-access; local-network; loopback-network';frame.title='Prévia 9:16';stage.append(frame);
  const fit=()=>{const r=stage.getBoundingClientRect(),k=Math.min(r.width/1080,r.height/1920);frame.style.transform='translate(-50%,-50%) scale('+k+')'};addEventListener('resize',fit);
  const cmd=async(type,payload,quiet)=>{if(!st)return;try{const r=await bdCall('/director/s/'+sid+'/command','POST',{id:crypto.randomUUID(),type,payload:payload||{},source:{kind:'director'},actor});apply(r.state,true);
@@ -377,40 +407,44 @@ async function bdDirector(sid){const v=bdShell();let st=null,info=null,ch=null,c
  const B=(p,label,fn,cl,title)=>{const b=btn(p,label,fn,cl);if(title)b.title=title;return b};
  function drawTop(){top.replaceChildren();top.append(make('span','','bd-brand'));top.firstChild.innerHTML='CT-MED <b>DIRECTOR</b>';
   if(!st){top.append(make('span','Conectando ao serviço local…','bd-pill'));return}
-  top.append(make('span',st.lesson.code+' · '+st.lesson.title,'bd-pill'),make('span',st.mode==='gravacao'?'GRAVAÇÃO':'ENSAIO · candidatos','bd-pill '+(st.mode==='gravacao'?'ok':'warn')),
+  top.append(make('span',st.lesson.code+' · '+st.lesson.title,'bd-pill bd-lesson-pill'),make('span',st.mode==='gravacao'?'GRAVAÇÃO':'ENSAIO · candidatos','bd-pill '+(st.mode==='gravacao'?'ok':'warn')),
    make('span','Cena '+(st.scene_index+1)+'/'+st.scene_count,'bd-pill'),make('span','','bd-sp'),
    make('span','OBS '+(info?.obs?.conectado?(info.obs.montado?'pronto':'conectado'):'offline'),'bd-pill '+(info?.obs?.conectado?'ok':'bad')),
    make('span','Remoto '+(chOk?'on':'off'),'bd-pill '+(chOk?'ok':'warn')));
   const rec=make('span',st.recording.active?'● REC '+st.recording.take+' · '+bdClock(st.recording.started_at):'Parado','bd-pill '+(st.recording.active?'recon':''));rec.id='bd-rec';top.append(rec);
   if(st.status!=='aberta')top.append(make('span','SESSÃO ENCERRADA','bd-pill bad'))}
- function drawLeft(){left.replaceChildren();left.append(make('div','Sequência','bd-h'));(st.scenes||[]).forEach((s,i)=>{const b=make('button','','bd-scn'+(i===st.scene_index?' cur':''));
-  b.append(make('span',(i+1)+'. '+s.code),make('small',s.title||''),make('small',BD_COMP[s.composition]+(s.status!=='ok'?' · '+s.status:'')));b.onclick=()=>cmd('goto',{index:i});b.disabled=st.status!=='aberta';left.append(b)})}
- function drawRight(){const keep=right.scrollTop;right.replaceChildren();const sc=st.scene||{},open=st.status==='aberta';
-  right.append(make('div','Cena atual','bd-h'),make('p',sc.code+' · '+(sc.title||''),'bd-title'),make('p',BD_COMP[st.composition]+(st.composition_auto?' (automática)':' (manual)')+(sc.status!=='ok'?' · '+sc.status.toUpperCase():''),'bd-muted'));
-  if((sc.problems||[]).length)right.append(make('p',sc.problems.join(' · '),'bd-muted'));
-  const nav=make('div','','bd-btns');right.append(nav);B(nav,'◀ Voltar',()=>cmd('prev'),'', '← / PageUp');B(nav,'Repetir',()=>cmd('repeat'),'','R');B(nav,'Avançar ▶',()=>cmd('next'),'pri','→ / PageDown');
+ function drawLeft(){const keep=left.scrollTop;left.replaceChildren();const h=make('div','','bd-dir-sequence-head'),p=make('div','','bd-dir-progress'),fill=make('span');h.append(make('div','Sequência de cenas','bd-h'),make('small',(st.scene_index+1)+'/'+st.scene_count));fill.style.width=((st.scene_index+1)/Math.max(1,st.scene_count)*100)+'%';p.append(fill);left.append(h,p);
+  (st.scenes||[]).forEach((s,i)=>{const b=make('button','','bd-scn'+(i===st.scene_index?' cur':'')),copy=make('span','','bd-sccopy');copy.append(make('strong',s.code),make('small',s.title||''),make('small',BD_COMP[s.composition]+(s.status!=='ok'?' · '+s.status:'')));b.append(make('span',String(i+1).padStart(2,'0'),'bd-scnum'),copy);b.onclick=()=>cmd('goto',{index:i});b.disabled=st.status!=='aberta';if(i===st.scene_index)b.setAttribute('aria-current','step');left.append(b)});left.scrollTop=keep}
+ function drawRight(){const keep=right.scrollTop;right.replaceChildren();const sc=st.scene||{},open=st.status==='aberta';deck.replaceChildren();monitorHead.replaceChildren(make('div','PRÉVIA DA APRESENTAÇÃO · 9:16','bd-h'),make('span',(sc.code||'')+' · '+BD_COMP[st.composition],'bd-muted'));
+  const quick=make('div','','bd-dir-shortcuts');right.append(quick);const sections={};const addSection=id=>{const s=make('section','','bd-dir-section');s.id='bd-dir-'+id;sections[id]=s;right.append(s);return s};const go=id=>sections[id]?.scrollIntoView({block:'start'});
+  B(quick,'Roteiro',()=>go('script'));B(quick,'Dispositivos',()=>go('devices'));B(quick,'Takes',()=>go('session'));
+  const script=addSection('script'),devices=addSection('devices'),session=addSection('session');
+  const drow=make('div','','bd-dir-deck-row'),dn=make('div'),dr=make('div');dn.append(make('div','Navegação','bd-h'));dr.append(make('div','Gravação','bd-h'));drow.append(dn,dr);deck.append(drow);
+  script.append(make('div','Cena atual','bd-h'),make('p',sc.code+' · '+(sc.title||''),'bd-title'),make('p',BD_COMP[st.composition]+(st.composition_auto?' (automática)':' (manual)')+(sc.status!=='ok'?' · '+sc.status.toUpperCase():''),'bd-muted'));
+  if((sc.problems||[]).length)script.append(make('p',sc.problems.join(' · '),'bd-muted'));
+  const nav=make('div','','bd-btns');dn.append(nav);B(nav,'◀ Voltar',()=>cmd('prev'),'', '← / PageUp');B(nav,'Repetir',()=>cmd('repeat'),'','R');B(nav,'Avançar ▶',()=>cmd('next'),'pri','→ / PageDown');
   for(const b of nav.children)b.disabled=!open;
-  right.append(make('div','Revelação','bd-h'));const rv=make('div','','bd-btns');right.append(rv);const prog=st.reveal?.progressive;
+  script.append(make('div','Revelação','bd-h'));const rv=make('div','','bd-btns');script.append(rv);const prog=st.reveal?.progressive;
   B(rv,prog?'Progressiva ✓':'Progressiva',()=>cmd('reveal_mode',{progressive:!prog}),prog?'on':'');B(rv,'‹',()=>cmd('reveal_prev'),'',',');B(rv,'Revelar ›',()=>cmd('reveal_next'),'','.');B(rv,'Tudo',()=>cmd('reveal_all'));
-  right.append(make('div','Composição','bd-h'));const cp=make('div','','bd-btns');right.append(cp);
+  script.append(make('div','Composição','bd-h'));const cp=make('div','','bd-btns');script.append(cp);
   for(const [k,t] of [['auto','Auto'],['A','A · sozinho'],['B','B · slide'],['C','C · integrado']])B(cp,t,()=>cmd('composition',{value:k}),(k==='auto'?st.composition_auto:(!st.composition_auto&&st.composition===k))?'on':'');
-  right.append(make('div','Gravação','bd-h'));const rc=make('div','','bd-btns');right.append(rc);
+  const rc=make('div','','bd-btns bd-dir-rec');dr.append(rc);
   if(!st.recording.active){const b=B(rc,st.mode==='gravacao'?'● Gravar take':'● Gravar take de teste',async()=>{const n='T'+String((st.takes||[]).length+1).padStart(3,'0');
     if(!confirm((st.mode==='gravacao'?'Iniciar gravação':'Iniciar take de TESTE (ensaio)')+' '+n+' na cena '+sc.code+'?'))return;await cmd('record_start',{confirm:true})},'rec');b.disabled=!open||!info?.obs?.conectado}
   else B(rc,'■ Parar '+st.recording.take,async()=>{if(!confirm('Encerrar a gravação do '+st.recording.take+'?'))return;await cmd('record_stop',{confirm:true})},'rec');
-  const mk=make('div','','bd-btns');right.append(mk);for(const [k,t] of [['erro','Marcar erro'],['repetir','Repetir trecho'],['bom','Take bom']])B(mk,t,()=>cmd('mark',{kind:k},true).then(r=>r&&alertMsg('Marcado: '+t)),'',k==='erro'?'E':k==='bom'?'G':'');
-  right.append(make('div','Fala integral','bd-h'),make('p',sc.narration||'—','bd-text'));
-  if(sc.recording)right.append(make('div','Notas de gravação','bd-h'),make('p',sc.recording,'bd-text'));
-  right.append(make('div','Próxima','bd-h'),make('p',st.next?st.next.code+' · '+st.next.title+' · '+BD_COMP[st.next.composition]:'Fim da aula','bd-muted'));
-  right.append(make('div','Saídas','bd-h'));const out=make('div','','bd-btns');right.append(out);
+  const mk=make('div','','bd-btns bd-dir-marks');deck.append(mk);for(const [k,t] of [['erro','Marcar erro'],['repetir','Repetir trecho'],['bom','Take bom']])B(mk,t,()=>cmd('mark',{kind:k},true).then(r=>r&&alertMsg('Marcado: '+t)),'',k==='erro'?'E':k==='bom'?'G':'');
+  script.append(make('div','Fala integral','bd-h'),make('p',sc.narration||'—','bd-text'));
+  if(sc.recording)script.append(make('div','Notas de gravação','bd-h'),make('p',sc.recording,'bd-text'));
+  script.append(make('div','Próxima','bd-h'),make('p',st.next?st.next.code+' · '+st.next.title+' · '+BD_COMP[st.next.composition]:'Fim da aula','bd-muted'));
+  devices.append(make('div','Saídas','bd-h'));const out=make('div','','bd-btns');devices.append(out);
   B(out,'Teleprompter (2º monitor)',()=>bdOpen('prompter',sid));B(out,'Apresentação limpa',()=>{const w=window.open(st.out_url+'?camada=completa','ctmed-saida-'+sid,'popup,width=540,height=960');if(w)w.opener=null});
-  right.append(make('div','OBS','bd-h'));const o=info?.obs||{};right.append(make('p',o.conectado?['OBS '+(o.versao_obs||''),o.montado?'perfil CTMED ativo':'fora do perfil CTMED (use Preparar OBS)',o.fps!=null&&o.fps+' fps',o.cpu!=null&&'CPU '+o.cpu+'%',o.quadros_perdidos_saida!=null&&'quadros perdidos '+o.quadros_perdidos_render+'/'+o.quadros_perdidos_saida].filter(Boolean).join(' · '):'OBS não conectado ('+(o.detalhe||'abra o OBS')+')','bd-muted'));
-  const ob=make('div','','bd-btns');right.append(ob);const pb=B(ob,'Preparar OBS',async()=>{if(!confirm('O OBS será fechado e reaberto no perfil e na coleção "CTMED intubAR" (seus perfis e coleções ficam intactos). Continuar?'))return;alertMsg('Preparando o OBS… (até 1 min)');const r=await cmd('obs_preparar');if(r)alertMsg('OBS pronto no perfil CTMED.')});pb.disabled=!open||!o.conectado||st.recording.active;
-  right.append(make('div','Controle remoto','bd-h'));const rbx=make('div');rbx.id='bd-remote-box';rbx.append(remotePanel());right.append(rbx);
-  right.append(make('div','Takes','bd-h'));if(!(st.takes||[]).length)right.append(make('p','Nenhum take nesta sessão.','bd-muted'));
-  for(const t of st.takes||[])right.append(make('p',t.id+' · '+t.status+(t.duration_s?' · '+Math.round(t.duration_s)+' s':'')+' · '+(t.marks||[]).length+' marca(s) · '+(t.scenes||[]).length+' troca(s) de cena','bd-muted'));
-  right.append(make('div','Sessão','bd-h'),make('p',st.session_id+' · manifesto '+st.manifest_sha256.slice(0,12)+'… (imutável)','bd-muted'));
-  if(open){const cl=make('div','','bd-btns');right.append(cl);B(cl,'Encerrar sessão',async()=>{if(!confirm('Encerrar esta sessão? O OBS volta ao perfil anterior. Takes e manifesto ficam preservados.'))return;await cmd('close',null,true);mirror(true)})}right.scrollTop=keep}
+  devices.append(make('div','OBS','bd-h'));const o=info?.obs||{};devices.append(make('p',o.conectado?['OBS '+(o.versao_obs||''),o.montado?'perfil CTMED ativo':'fora do perfil CTMED (use Preparar OBS)',o.fps!=null&&o.fps+' fps',o.cpu!=null&&'CPU '+o.cpu+'%',o.quadros_perdidos_saida!=null&&'quadros perdidos '+o.quadros_perdidos_render+'/'+o.quadros_perdidos_saida].filter(Boolean).join(' · '):'OBS não conectado ('+(o.detalhe||'abra o OBS')+')','bd-muted'));
+  const ob=make('div','','bd-btns');monitorHead.append(ob);const pb=B(ob,'Preparar OBS',async()=>{if(!confirm('O OBS será fechado e reaberto no perfil e na coleção "CTMED intubAR" (seus perfis e coleções ficam intactos). Continuar?'))return;alertMsg('Preparando o OBS… (até 1 min)');const r=await cmd('obs_preparar');if(r)alertMsg('OBS pronto no perfil CTMED.')});pb.disabled=!open||!o.conectado||st.recording.active;
+  devices.append(make('div','Controle remoto','bd-h'));const rbx=make('div');rbx.id='bd-remote-box';rbx.append(remotePanel());devices.append(rbx);
+  session.append(make('div','Takes','bd-h'));if(!(st.takes||[]).length)session.append(make('p','Nenhum take nesta sessão.','bd-muted'));
+  for(const t of st.takes||[])session.append(make('p',t.id+' · '+t.status+(t.duration_s?' · '+Math.round(t.duration_s)+' s':'')+' · '+(t.marks||[]).length+' marca(s) · '+(t.scenes||[]).length+' troca(s) de cena','bd-muted'));
+  session.append(make('div','Sessão','bd-h'),make('p',st.session_id+' · manifesto '+st.manifest_sha256.slice(0,12)+'… (imutável)','bd-muted'));
+  if(open){const cl=make('div','','bd-btns');session.append(cl);B(cl,'Encerrar sessão',async()=>{if(!confirm('Encerrar esta sessão? O OBS volta ao perfil anterior. Takes e manifesto ficam preservados.'))return;await cmd('close',null,true);mirror(true)})}right.scrollTop=keep;fit()}
  function drawRemote(){const rb=document.getElementById('bd-remote-box');if(rb)rb.replaceChildren(remotePanel());else drawRight()}
  function remotePanel(){const box=make('div');if(st.status!=='aberta'){box.append(make('p','Sessão encerrada.','bd-muted'));return box}
   box.append(make('p','Mantenha esta janela aberta: ela é a ponte entre o celular/tablet e o Mac.','bd-muted'));
