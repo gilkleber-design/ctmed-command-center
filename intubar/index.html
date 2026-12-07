@@ -565,7 +565,7 @@ footer{border-top:1px solid var(--line);padding:36px 0 40px;color:var(--txt3);fo
         <li><svg class="i"><use href="#i-online-tela"/></svg><div><small>Formato</small><b>Online gravado</b><span>4 módulos · 8h</span></div></li>
         <li><svg class="i"><use href="#i-ingresso"/></svg><div><small>Investimento</small><b>R$ 397</b><span>ou em até 12x no cartão</span></div></li>
       </ul>
-      <a class="btn btn-block" href="https://pay.cakto.com.br/dihn9fj_1299206" data-checkout>Garantir meu acesso ao IntubAR<svg class="i"><use href="#i-seta"/></svg></a>
+      <a class="btn btn-block" href="https://pay.cakto.com.br/dihn9fj_1299206?coupon=FIMDEANOCTMED" data-checkout>Garantir meu acesso ao IntubAR<svg class="i"><use href="#i-seta"/></svg></a>
       <ul class="assure">
         <li><svg class="i"><use href="#i-pagamento-seguro"/></svg>Pagamento seguro</li>
         <li><svg class="i"><use href="#i-gravacao"/></svg>Acesso vitalício</li>
@@ -926,7 +926,7 @@ footer{border-top:1px solid var(--line);padding:36px 0 40px;color:var(--txt3);fo
       <div class="paybox">
         <div class="price"><span class="cur">R$</span><span class="val">397</span></div>
         <p class="price-note">ou em até 12x no cartão</p>
-        <a class="btn btn-block" href="https://pay.cakto.com.br/dihn9fj_1299206" data-checkout>Garantir meu acesso ao IntubAR<svg class="i"><use href="#i-seta"/></svg></a>
+        <a class="btn btn-block" href="https://pay.cakto.com.br/dihn9fj_1299206?coupon=FIMDEANOCTMED" data-checkout>Garantir meu acesso ao IntubAR<svg class="i"><use href="#i-seta"/></svg></a>
         <p class="micro"><svg class="i"><use href="#i-pagamento-seguro"/></svg>Pagamento processado no checkout seguro.</p>
         <div class="guarantee">
           <svg class="i"><use href="#i-escudo-check"/></svg>
@@ -995,7 +995,7 @@ footer{border-top:1px solid var(--line);padding:36px 0 40px;color:var(--txt3);fo
     <p class="eyebrow">Do conhecimento à conduta</p>
     <h2 id="h-close">A próxima intubação pode ser sua. <span>Chegue com o plano pronto.</span></h2>
     <p>4 módulos gravados (aulas em 15/01/2027), encontro ao vivo da primeira turma em 16/12 e 3 lives em 2027 inclusas. R$ 397 ou em até 12x no cartão.</p>
-    <a class="btn" href="https://pay.cakto.com.br/dihn9fj_1299206" data-checkout>Garantir meu acesso ao IntubAR<svg class="i"><use href="#i-seta-diagonal"/></svg></a>
+    <a class="btn" href="https://pay.cakto.com.br/dihn9fj_1299206?coupon=FIMDEANOCTMED" data-checkout>Garantir meu acesso ao IntubAR<svg class="i"><use href="#i-seta-diagonal"/></svg></a>
     <p class="meta">R$ 397 · aulas em 15/01/2027 · acesso vitalício</p>
     <p class="meta2">Online · 4 módulos gravados · 3 lives ao vivo em 2027 · Certificado de 10h</p>
   </div>
@@ -1021,12 +1021,15 @@ footer{border-top:1px solid var(--line);padding:36px 0 40px;color:var(--txt3);fo
 
 <div class="sticky" id="sticky" aria-hidden="true">
   <div class="sp"><span class="num">R$ 397</span><small>ou até 12x</small></div>
-  <a class="btn" href="https://pay.cakto.com.br/dihn9fj_1299206" data-checkout tabindex="-1">Garantir acesso</a>
+  <a class="btn" href="https://pay.cakto.com.br/dihn9fj_1299206?coupon=FIMDEANOCTMED" data-checkout tabindex="-1">Garantir acesso</a>
 </div>
 
 <script>
 /* ===== CONFIGURAÇÃO (edite só aqui) ===== */
-const CHECKOUT_URL = "https://pay.cakto.com.br/dihn9fj_1299206";
+const CHECKOUT_URL_PADRAO = "https://pay.cakto.com.br/dihn9fj_1299206";
+const CHECKOUT_URL_PROMO  = "https://pay.cakto.com.br/dihn9fj_1299206?coupon=FIMDEANOCTMED"; // promo fim de ano
+const PROMO_ATE = "2027-01-01T00:00:00-03:00"; // a partir de 01/01 volta sozinho para o padrão
+const CHECKOUT_URL = Date.now() < Date.parse(PROMO_ATE) ? CHECKOUT_URL_PROMO : CHECKOUT_URL_PADRAO;
 const HORARIO = "20h (horário de Brasília)";
 /* ======================================== */
 
