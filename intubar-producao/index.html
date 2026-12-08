@@ -697,14 +697,14 @@ function psCard(e,l){psCss();const m=psLoad(l),card=make('section','','studio-ca
 const psTok=new Map(),psMac={info:null,t:0,jobs:new Map(),poll:null,ana:new Map(),asr:new Map(),prep:null,ver:0};
 const PS_ACTIVE=['na_fila','aguardando','processando'];
 const PS_STATUS={na_fila:'na fila',aguardando:'aguardando',processando:'processando',concluido:'concluído',falhou:'falhou',cancelado:'cancelado',interrompido:'interrompido'};
-const PS_KIND={montagem:'Montagem',proxy:'Prévia (proxy)',analise:'Análise de silêncios',transcricao:'Transcrição'};
+const PS_KIND={montagem:'Montagem',proxy:'Prévia (proxy)',analise:'Análise de silêncios',transcricao:'Transcrição',smartcut:'Smart Cut'};
 const PS_TIPO={aparar_inicio:'Aparar início',aparar_fim:'Aparar fim',pausa_longa:'Pausa longa',pausa_pedagogica:'Pausa pedagógica',trecho_marcado:'Trecho marcado',hesitacao:'Hesitação',frase_repetida:'Frase repetida'};
 const psMedia=(sid,path)=>{const t=psTok.get(sid);return t?PROD_URL+'/post/m/'+sid+'/'+t+'/'+path:null};
 async function psMacInfo(redraw){if(psMac.info!==null&&Date.now()-psMac.t<20000)return psMac.info;psMac.t=Date.now();const before=!!psMac.info;
  try{psMac.info=await bdCall('/post/info')}catch(e){psMac.info=false}if(!!psMac.info!==before&&redraw)redraw();return psMac.info}
 async function psRefreshJobs(sid){const js=await bdCall('/post/jobs?session='+encodeURIComponent(sid));const sig=JSON.stringify(js.map(j=>[j.id,j.status,j.progresso,j.motivo_espera]));
  const changed=sig!==psMac.sig;psMac.sig=sig;const was=psMac.jobs;psMac.jobs=new Map(js.map(j=>[j.id,j]));
- for(const j of js)if(j.status==='concluido'&&was.get(j.id)?.status!=='concluido'&&j.take){psMac.ana.delete(sid+':'+j.take);psMac.asr.delete(sid+':'+j.take)}return changed}
+ for(const j of js)if(j.status==='concluido'&&was.get(j.id)?.status!=='concluido'&&j.take){psMac.ana.delete(sid+':'+j.take);psMac.asr.delete(sid+':'+j.take);psMac.sc?.delete(sid+':'+j.take)}return changed}
 function psWatch(sid,redraw){if(psMac.poll)return;const tick=async()=>{try{const ch=await psRefreshJobs(sid);if(ch)redraw();if(![...psMac.jobs.values()].some(j=>PS_ACTIVE.includes(j.status))){clearInterval(psMac.poll);psMac.poll=null}}
  catch(e){clearInterval(psMac.poll);psMac.poll=null}};psMac.poll=setInterval(tick,1500);tick()}
 async function psJob(kind,sid,extra,redraw){const r=await bdCall('/post/jobs','POST',{id:crypto.randomUUID(),kind,session_id:sid,actor,...(extra||{})});psMac.jobs.set(r.job.id,r.job);psWatch(sid,redraw);
@@ -764,10 +764,48 @@ function psMacSource(c,l,m,p,s,draw){const sid=p.session_id;if(!psMac.info||!psT
     if(!confirm('Aplicar '+cuts.length+' corte(s) em '+s.id+'? Os trechos desta fonte serão divididos; o vídeo original não muda e você pode restaurar uma versão salva.'))return;
     const result=psApplyAnalyzedCuts(p,s.id,an.duracao,cuts,l.id);s.duration=result.duration;p.clips=result.clips;m.selected=null;m.dirty=!psStore(l,m);draw();alertMsg(cuts.length+' corte(s) aplicados ao rascunho.'+(result.adjusted?' Duração reconciliada: '+result.previous.toFixed(3)+' → '+result.duration.toFixed(3)+' s.':'')+' Revise a montagem.')},'primary');
    d.append(make('p',an.aviso,'ps-note'));box.append(d)}
-  if(tr){const d=make('details');d.append(make('summary','Transcrição local · '+tr.modelo+' · '+tr.segmentos.length+' segmentos'+(tr.semelhanca_com_roteiro!=null?' · semelhança com o roteiro '+Math.round(tr.semelhanca_com_roteiro*100)+'%':'')));
+  if(tr){const cv=tr.cobertura_roteiro?.cobertura_do_roteiro;const d=make('details');d.append(make('summary','Transcrição local · '+tr.modelo+' · '+tr.segmentos.length+' segmentos'+(cv!=null?' · cobre '+Math.round(cv*100)+'% das palavras do roteiro':'')));
    const t=make('p',tr.texto);t.style.whiteSpace='pre-wrap';d.append(make('p',tr.status,'ps-note'),t);const acts=make('div','','action-row');d.append(acts);
    for(const fmt of ['srt','vtt'])btn(acts,'Baixar '+fmt.toUpperCase()+' (rascunho)',async()=>{const r=await fetch(PROD_URL+'/post/s/'+sid+'/transcricao/'+s.id+'.'+fmt,{headers:{'X-CTMED':'1'}});if(!r.ok)throw Error('Legenda indisponível');
-    const u=URL.createObjectURL(await r.blob()),a=make('a');a.href=u;a.download=sid+'-'+s.id+'-RASCUNHO.'+fmt;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});box.append(d)}})()}
+    const u=URL.createObjectURL(await r.blob()),a=make('a');a.href=u;a.download=sid+'-'+s.id+'-RASCUNHO.'+fmt;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});box.append(d)}})();
+ if(psMac.info?.smartcut?.disponivel)psSmartCut(c,l,m,p,s,draw)}
+/* ---- Post Studio 5.3 · Smart Cut (serviço local 2.4 / post 3.2) ----
+   O Mac decide tudo a partir do take e do manifesto: VAD Silero, Whisper local com carimbos DTW, hesitações, gagueiras, repetições, marcações do
+   Remote e pausas pedagógicas pontuais. A montagem gerada é CANDIDATA; aceitar/rejeitar itens é revisão humana; aprovar continua fora daqui. */
+const PS_SC_TIPO={pausa_excessiva:'Pausa entre frases',silencio_prolongado:'Silêncio no meio da frase',hesitacao:'Hesitação',gagueira:'Gagueira',repeticao:'Repetição',frase_abandonada:'Frase abandonada',tentativa_marcada:'Tentativa marcada (Remote)',pausa_pedagogica:'Pausa pedagógica',alucinacao_transcricao:'Texto inventado pela transcrição'};
+psMac.sc=new Map();
+function psSmartCut(c,l,m,p,s,draw){const sid=p.session_id,key=sid+':'+s.id,info=psMac.info.smartcut;
+ const d=make('details');d.open=true;d.append(make('summary','Smart Cut '+info.versao+' · edição de alta retenção'));c.append(d);
+ const pre=choose(d,'Preset',psMac.scPreset||info.padrao,Object.entries(info.presets||{}).map(([k,v])=>[k,v.rotulo+' · pausa residual '+(v.residual_ms||[]).join('–')+' ms'+(k===info.padrao?' (padrão intubAR)':'')]));pre.onchange=()=>{psMac.scPreset=pre.value};
+ let au=null;if(p.mode==='ensaio'){const lb=make('label','Gerar também a montagem candidata de TESTE (sessão de ensaio; sai marcada ENSAIO)','studio-check');au=document.createElement('input');au.type='checkbox';au.checked=psMac.scAuth===sid;au.onchange=()=>{psMac.scAuth=au.checked?sid:null};lb.prepend(au);d.append(lb)}
+ const row=make('div','','action-row');d.append(row);const run=psJobsOf(sid,'smartcut',s.id).find(j=>PS_ACTIVE.includes(j.status));
+ btn(row,run?'Smart Cut · '+PS_STATUS[run.status]+(run.status==='processando'&&run.progresso!=null?' '+Math.round(run.progresso*100)+'%':'')+(run.motivo_espera?' ('+run.motivo_espera+')':''):'Rodar Smart Cut',
+  ()=>psJob('smartcut',sid,{take:s.id,preset:pre.value,renderizar:p.mode!=='ensaio'||!!au?.checked,allow_ensaio:!!au?.checked},draw),'primary').disabled=!!run;
+ if(run&&!psMac.scTimer)psMac.scTimer=setInterval(async()=>{try{const ch=await psRefreshJobs(sid);if(ch)draw();if(![...psMac.jobs.values()].some(j=>j.kind==='smartcut'&&PS_ACTIVE.includes(j.status))){clearInterval(psMac.scTimer);psMac.scTimer=null;draw()}psMac.scErr=0}catch(e){if(++psMac.scErr>=15){clearInterval(psMac.scTimer);psMac.scTimer=null}}},2000);
+ const fail=psJobsOf(sid,'smartcut',s.id).find(j=>j.status==='falhou');if(fail)d.append(make('p','Smart Cut: '+(fail.erro||'falhou'),'notice'));
+ const box=make('div');d.append(box);
+ (async()=>{const r=await psLoadJson(psMac.sc,key,'/post/sc/'+sid+'/'+s.id);if(!box.isConnected||!r||!r.relatorio)return;const rel=r.relatorio,dec=(r.decisoes&&r.decisoes.decisoes)||[];
+  const st=make('div','','ps-stats');box.append(st);
+  for(const [t,v] of [['Original',psClock(rel.duracao_original_s)],['Editada',psClock(rel.duracao_editada_s)],['Redução',(rel.reducao_pct??'—')+'%'],['Processamento',Math.round(rel.tempo_processamento_s||0)+' s']]){const x=make('div','','ps-stat');x.append(make('strong',v),make('span',t,'ps-note'));st.append(x)}
+  const ar=(rel.rodadas||[]).slice(-1)[0]?.auditoria_resumo;
+  if(ar)box.append(make('p','Auditoria da montagem ('+(rel.rodadas||[]).length+' rodada(s)): '+[ar.silencios_residuais+' silêncio(s) acima do alvo',ar.problemas_restantes+' problema(s) restante(s)',ar.estalos+' estalo(s)','sincronia '+(ar.sincronia_ok?'ok':'VERIFICAR'),ar.lufs+' LUFS'].join(' · '),ar.sincronia_ok&&!ar.estalos?'ps-note':'notice'));
+  const cob=rel.transcricao?.cobertura_roteiro;if(cob)box.append(make('p','Transcrição '+(rel.transcricao.modelo||'')+(rel.transcricao.dtw?' · carimbos DTW':'')+' · cobre '+Math.round(cob.cobertura_do_roteiro*100)+'% das palavras do roteiro (o roteiro não é critério de corte)','ps-note'));
+  for(const a of rel.avisos||[])box.append(make('p',a,'notice'));
+  const PAUSA=['pausa_excessiva','silencio_prolongado'],rev=dec.filter(x=>x.revisao_humana&&x.acao!=='ignorar'),auto=dec.filter(x=>!x.revisao_humana&&x.acao==='cortar'&&!PAUSA.includes(x.tipo)),prot=dec.filter(x=>x.acao==='proteger'&&!x.revisao_humana),pz=dec.filter(x=>PAUSA.includes(x.tipo));
+  box.append(make('p',pz.length+' pausa(s) reduzida(s) ao alvo do preset · '+auto.length+' corte(s) de conteúdo · '+prot.length+' pausa(s) pedagógica(s) protegida(s) · '+rev.length+' item(ns) para revisão humana','ps-note'));
+  const linha=x=>{const e=make('div','','ps-source');e.append(make('strong',(PS_SC_TIPO[x.tipo]||x.tipo)+' · '+psClock(x.inicio_ms/1000)+' → '+psClock(x.fim_ms/1000)+' · confiança '+x.confianca+(x.status&&x.status!=='proposta'?' · '+x.status:'')),make('p',x.justificativa,'ps-note'));
+   if(x.contexto)e.append(make('p','“'+x.contexto+'”','ps-note'));const a=make('div','','action-row');e.append(a);
+   for(const [v,t] of [['aceita',x.acao==='proteger'?'Confirmar':'Cortar'],['rejeitada',x.acao==='proteger'?'Não proteger':'Manter trecho'],['proposta','Desfazer']])btn(a,t,async()=>{await bdCall('/post/sc/'+sid+'/'+s.id+'/decisao','POST',{id:x.id,status:v});psMac.sc.delete(key);draw()});return e};
+  for(const [t,arr,open] of [['Revisão humana',rev,true],['Cortes de conteúdo aplicados',auto,false],['Pausas pedagógicas protegidas',prot,false]])if(arr.length){const g=make('details');g.open=open;g.append(make('summary',t+' ('+arr.length+')'));for(const x of arr)g.append(linha(x));box.append(g)}
+  const acts=make('div','','action-row');box.append(acts);
+  btn(acts,'Aplicar edição do Smart Cut ao rascunho',async()=>{const r2=await bdCall('/post/sc/'+sid+'/'+s.id+'/plano','POST',{preset:pre.value}),pl=r2.plano;
+   if(!pl||!Array.isArray(pl.clips)||!pl.clips.length)throw Error('Plano do Smart Cut vazio.');
+   if(!confirm('Substituir os trechos de '+s.id+' pela edição do Smart Cut ('+r2.trechos+' trechos, '+psClock(r2.duracao_s)+')? O original não muda; a versão salva anterior pode ser restaurada.'))return;
+   const src=p.sources.find(x=>x.id===s.id),dur=pl.sources?.[0]?.duration;if(src&&psNumber(dur))src.duration=dur;
+   const at=p.clips.findIndex(x=>x.source===s.id),novos=pl.clips.map(x=>({id:crypto.randomUUID(),source:s.id,start:x.start,end:x.end})),resto=p.clips.filter(x=>x.source!==s.id);
+   const pos=at<0?resto.length:p.clips.slice(0,at).filter(x=>x.source!==s.id).length;p.clips=[...resto.slice(0,pos),...novos,...resto.slice(pos)];p.edicao=pl.edicao;
+   psValidate(p,l.id);m.selected=null;m.dirty=!psStore(l,m);draw();alertMsg('Edição do Smart Cut aplicada ao rascunho ('+r2.trechos+' trechos). Exporte no Mac para montar; a aprovação continua humana.')},'primary');
+  box.append(make('p','Montagem do Smart Cut é CANDIDATA: renderizar não é aprovar. Sem aceleração de fala e sem transições artificiais.','ps-note'))})()}
 function psMacExport(card,l,m,p,draw){const sec=make('div','','ps-pane');sec.style.marginTop='16px';sec.append(make('h4','Exportar no Mac de produção'));card.append(sec);const sid=p.session_id;
  if(psMac.info===null){sec.append(make('p','Procurando o serviço local…','ps-note'));psMacInfo(draw);return}
  if(!psMac.info){sec.append(make('p','Exportação, prévias, análises e transcrição rodam no computador de produção (ctmed-studio-master) com o serviço local ativo. Aqui o plano continua editável e exportável em JSON.','ps-note'));return}
@@ -787,8 +825,8 @@ function psMacExport(card,l,m,p,draw){const sec=make('div','','ps-pane');sec.sty
  if(js.length){sec.append(make('h4','Processamentos no Mac'));for(const j of js){const r=make('div','','ps-source');r.append(make('strong',PS_KIND[j.kind]+(j.take?' · '+j.take:'')+(j.width?' · '+j.width+' px':'')+' · '+PS_STATUS[j.status]+(j.status==='processando'&&j.progresso!=null?' '+Math.round(j.progresso*100)+'%':'')),
    make('p',new Date(j.created_at).toLocaleString('pt-BR')+(j.motivo_espera?' · aguardando: '+j.motivo_espera:'')+(j.erro?' · '+j.erro:''),'ps-note'));
   if(PS_ACTIVE.includes(j.status))btn(r,'Cancelar',async()=>{await bdCall('/post/jobs/'+j.id+'/cancel','POST',{});await psRefreshJobs(sid);draw()});
-  if(j.kind==='montagem'&&j.status==='concluido'){const v=document.createElement('video');v.className='ps-video';v.controls=true;v.preload='metadata';v.src=psMedia(sid,'resultado/'+j.id+'/montagem.mp4');r.append(v);
-   r.append(make('p',(j.resultado?.directory||'')+' · '+psClock(j.resultado?.duration_s)+' · SHA-256 '+(j.resultado?.sha256||'').slice(0,12)+'… · recibo técnico, não é aprovação','ps-note'));
+  if((j.kind==='montagem'||(j.kind==='smartcut'&&j.resultado?.video))&&j.status==='concluido'){const v=document.createElement('video');v.className='ps-video';v.controls=true;v.preload='metadata';v.src=psMedia(sid,'resultado/'+j.id+'/montagem.mp4');r.append(v);
+   r.append(make('p',(j.kind==='smartcut'?'Smart Cut · '+(j.preset||'')+' · CANDIDATA · ':'')+(j.resultado?.directory||'')+' · '+psClock(j.resultado?.duration_s)+' · SHA-256 '+(j.resultado?.sha256||'').slice(0,12)+'… · recibo técnico, não é aprovação','ps-note'));
    btn(r,'Abrir recibo',()=>{const w=window.open(psMedia(sid,'resultado/'+j.id+'/receipt.json'),'_blank');if(w)w.opener=null})}
   sec.append(r)}}}
 /* ---- fim Post Studio · execução no Mac ---- */
