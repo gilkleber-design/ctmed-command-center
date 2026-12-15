@@ -412,7 +412,7 @@ footer b{color:var(--tx2)}
       <dt>Caso</dt><dd>PS, 2h da manhã. Idoso séptico, PAS 85. Alguém já aspirou 20 mL de propofol "porque é o que tem".</dd>
       <dt>Trava</dt><dd>Dose de livro e droga de hábito, escolhidas antes de olhar para o paciente.</dd>
       <dt>Virada</dt><dd>No choque, quem derruba a pressão é a perda do tônus simpático. <b>O indutor cai; o bloqueador não.</b></dd>
-      <dt>Decisão</dt><dd>Liga "Instável", escolhe cetamina ou etomidato reduzidos, rocurônio em dose cheia e push dose aspirado antes de induzir.</dd>
+      <dt>Decisão</dt><dd>Liga "Instável", escolhe etomidato reduzido (ou cetamina como alternativa), rocurônio em dose cheia e push dose aspirado antes de induzir.</dd>
     </dl>
     <div class="anchor">Escolhida pelo contexto, não pelo hábito.</div>
   </div>
@@ -598,8 +598,8 @@ var VORTICE="https://vortice.ctmedacademy.com.br/";
  fixed: dose fixa (push dose) · basis: peso usado no obeso (real | ideal | magro)
  conc: concentração padrão · opts: concentrações aceitas */
 var DRUGS=[
- {id:"cet",g:"ind",n:"Cetamina",u_:"mg",s:1.5,sr:[1,2],u:1,ur:[0.5,1],basis:"magro",conc:50,opts:[50,10],tag:"choque · broncoespasmo",tagU:"1ª escolha no choque"},
- {id:"eto",g:"ind",n:"Etomidato",u_:"mg",s:0.3,sr:[0.2,0.3],u:0.15,ur:[0.1,0.2],basis:"magro",conc:2,opts:[2]},
+ {id:"eto",g:"ind",n:"Etomidato",u_:"mg",s:0.3,sr:[0.2,0.3],u:0.15,ur:[0.1,0.2],basis:"magro",conc:2,opts:[2],tag:"choque",tagU:"1ª escolha no choque"},
+ {id:"cet",g:"ind",n:"Cetamina",u_:"mg",s:1.5,sr:[1,2],u:1,ur:[0.5,1],basis:"magro",conc:50,opts:[50,10],tag:"broncoespasmo",tagU:"alternativa no choque"},
  {id:"pro",g:"ind",n:"Propofol",u_:"mg",s:1.5,sr:[1,2],u:null,basis:"magro",conc:10,opts:[10,20],note:"só no estável",avoid:"evitar no instável"},
  {id:"mid",g:"ind",n:"Midazolam",u_:"mg",s:0.2,sr:[0.1,0.3],u:null,basis:"ideal",conc:5,opts:[5,1],note:"início lento",tag:"convulsão",avoid:"evitar no instável"},
  {id:"fen",g:"ana",n:"Fentanil",u_:"mcg",s:2,sr:[1,3],u:null,basis:"magro",conc:50,opts:[50],note:"3 min antes",tag:"HIC · dissecção · SCA",avoid:"omitir no instável"},
@@ -833,8 +833,8 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 
 /* ---------- cenários ---------- */
 var SCN={
- choque:{c:"Choque",h:"Choque: <em>indutor pela metade.</em>",faz:"<b>Cetamina 0,5–1 mg/kg</b> ou etomidato 0,15 mg/kg · <b>rocurônio 1,2 mg/kg em dose cheia</b> (no baixo débito o início demora mais, não menos).",antes:"Volume se responsivo · <b>noradrenalina correndo ou push dose aspirado</b> · PA a cada 2 min · índice de choque ≥ 0,9 é alerta.",nao:"Propofol · midazolam · fentanil de pré-tratamento · induzir com PAS &lt; 90 sem plano.",apply:"unst",
-  caso:"Séptico, PAS 82, FC 128. Indicação de tubo clara, e a mão já foi no propofol.",trava:"Dose \"de livro\" de indutor num paciente que vive de catecolamina.",virada:"Quem derruba a pressão é a perda do tônus simpático, não só a droga.",dec:"Corrige o que dá antes, induz com metade e mantém o bloqueador cheio.",anc:"Choque: menos indutor, bloqueador cheio."},
+ choque:{c:"Choque",h:"Choque: <em>indutor pela metade.</em>",faz:"<b>Etomidato 0,15 mg/kg</b> (1ª escolha) ou cetamina 0,5–1 mg/kg (alternativa válida, desfechos comparáveis) · <b>rocurônio 1,2 mg/kg em dose cheia</b> (no baixo débito o início demora mais, não menos).",antes:"Volume se responsivo · <b>noradrenalina correndo ou push dose aspirado</b> · PA a cada 2 min · índice de choque ≥ 0,9 é alerta.",nao:"Propofol · midazolam · fentanil de pré-tratamento · contar com a cetamina para segurar a pressão no choque refratário (pode deprimir o miocárdio) · induzir com PAS &lt; 90 sem plano.",apply:"unst",
+  caso:"Séptico, PAS 82, FC 128. Indicação de tubo clara, e a mão já foi no propofol.",trava:"Dose \"de livro\" de indutor num paciente que vive de catecolamina.",virada:"Quem derruba a pressão é a perda do tônus simpático, não só a droga.",dec:"Corrige o que dá antes, induz com etomidato em meia dose e mantém o bloqueador cheio.",anc:"Choque: menos indutor, bloqueador cheio."},
  tce:{c:"TCE / HIC",h:"TCE: <em>proteja a pressão do cérebro.</em>",faz:"<b>Fentanil 2–3 mcg/kg</b> 3 min antes, se a PA permitir · etomidato ou cetamina · rocurônio ou succinilcolina.",antes:"Cabeceira a 30° · pré-O₂ caprichada · PAS-alvo definida antes de induzir · push dose pronto.",nao:"Aceitar hipotensão ou hipóxia, nem por um minuto · hiperventilar de rotina depois do tubo (PaCO₂ 35–40).",
   caso:"Moto, Glasgow 7, PA 150 × 90. Parece estável, e a indução derruba para 85.",trava:"Achar que o TCE hipertenso aguenta qualquer indução.",virada:"Um único episódio de hipotensão ou hipóxia piora o desfecho neurológico.",dec:"Analgesia antes, indutor que preserva pressão e PAS-alvo combinada.",anc:"No TCE, hipotensão e hipóxia matam mais que a escolha do indutor."},
  asma:{c:"Broncoespasmo",h:"Asma: <em>a cetamina broncodilata. O ventilador não.</em>",faz:"<b>Cetamina 1–2 mg/kg</b> · rocurônio 1,2 mg/kg · tubo o mais calibroso possível (8,0 ou maior).",antes:"Broncodilatador e corticoide correndo · pré-O₂ com VNI se possível · operador mais experiente.",nao:"Ventilar com frequência alta depois do tubo · ignorar pressão de platô subindo.",
@@ -920,7 +920,7 @@ var STUDY={
  ],
  stages:[
   {k:"pre",t:"Pré-medicação",drugs:["fen"]},
-  {k:"ind",t:"Indução",drugs:["cet","eto","pro","mid"]},
+  {k:"ind",t:"Indução",drugs:["eto","cet","pro","mid"]},
   {k:"bnm",t:"Bloqueio neuromuscular",drugs:["roc","sux"]}
  ],
  /* ci = contraindicação ou motivo forte para evitar (vai para EVITAR)
@@ -946,16 +946,15 @@ var STUDY={
      {k:"aorta",t:"Dissecção de aorta",w:"O aumento de pressão e de força de contração piora o cisalhamento"},
      {k:"exaust",t:"Choque prolongado com catecolaminas esgotadas",w:"Sem reserva simpática, sobra o efeito depressor direto: pode hipotensionar; reduza a dose"}],
    fa:[
-     {k:"choque",t:"Choque ou instabilidade hemodinâmica",w:"Preserva a pressão pelo estímulo simpático; dose de 0,5 a 1 mg/kg"},
+     {k:"choque",t:"Choque ou instabilidade hemodinâmica",w:"Alternativa ao etomidato, com desfechos comparáveis; preserva a pressão pelo estímulo simpático, mas no choque refratário pode deprimir o miocárdio. Dose de 0,5 a 1 mg/kg"},
      {k:"bronco",t:"Broncoespasmo ou asma grave",w:"Broncodilatadora"},
      {k:"dor",t:"Dor importante ou necessidade de analgesia",w:"Analgésica além de hipnótica"}]},
   eto:{ci:[
      {k:"alergia",t:"Alergia conhecida ao etomidato",w:"Única contraindicação absoluta"}],
    df:[
-     {k:"sepse",t:"Choque séptico",w:"Supressão adrenal transitória após dose única; impacto clínico controverso, mas pese a escolha"},
      {k:"conv",t:"Estado de mal epiléptico",w:"Não tem efeito anticonvulsivante e pode causar mioclonias que confundem a avaliação"}],
    fa:[
-     {k:"instavel",t:"Instabilidade hemodinâmica",w:"O indutor mais neutro para a pressão; reduza a dose no choque"},
+     {k:"instavel",t:"Choque ou instabilidade hemodinâmica",w:"1ª escolha no choque: o indutor mais neutro para a pressão; no ensaio RSI (NEJM, 2025) teve menos colapso cardiovascular que a cetamina, com mortalidade semelhante. Também no choque séptico. Reduza a dose"},
      {k:"cardio",t:"Cardiopatia grave ou síndrome coronariana",w:"Mínimo efeito sobre contratilidade e frequência"},
      {k:"hic",t:"TCE ou hipertensão intracraniana com pressão normal",w:"Reduz a pressão intracraniana preservando a pressão de perfusão"}]},
   pro:{ci:[
