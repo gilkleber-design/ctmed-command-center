@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>IntubAR · Teste do controle físico</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1420;color:#edf4fa;font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:720px;margin:0 auto;padding:24px 18px 48px}h1{font-size:clamp(26px,5vw,36px);margin:0 0 8px;line-height:1.2}p{margin:8px 0 16px}.brand{color:#ffae6c;font-weight:800;font-size:13px;letter-spacing:.04em;margin-bottom:12px}.muted{color:#a8bfd2}section{background:#142438;border:1px solid #30455e;border-radius:14px;padding:18px;margin-top:18px}section h2{font-size:18px;margin:0 0 10px}ol{margin:8px 0 0;padding-left:22px}li{padding:3px 0}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}button{font:inherit;font-weight:750;min-height:46px;border-radius:9px;border:1px solid #49617b;padding:10px 14px;background:#1e344b;color:#fff;cursor:pointer}button.primary{background:#ffae6c;color:#102234;border-color:#ffae6c}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid #ffae6c;outline-offset:3px}#monitor{min-height:140px;padding:14px;border:1px solid #4a6a84;border-radius:10px;background:#09131f;white-space:pre-wrap;word-break:break-word;font:14px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;max-height:330px;overflow:auto}#status{font-weight:700;color:#ffcc9a}#status.ok{color:#8be3b0}#pads{font-size:14px;color:#c2d8ea;overflow-wrap:anywhere}#notice{font-size:14px;min-height:22px;color:#ffcc9a}small{color:#a8bfd2}
+</style></head><body><main><div class="brand">CT-MED · INTUBAR STUDIO</div><h1>Teste do controle físico</h1><p class="muted">Descubra se o controle FEELWORLD funciona como teclado, mouse ou joystick no Mac. Este teste não inicia uma gravação e não modifica o Studio.</p>
+<section><h2>1. Conecte ao Mac</h2><ol><li>Feche o FEELWORLD no iPhone e desconecte temporariamente o controle dele (se necessário, desligue o Bluetooth do iPhone).</li><li>No Mac, abra Ajustes do Sistema → Bluetooth. Ligue o controle e tente conectá-lo.</li><li>Abra esta página no Chrome. Se o controle não aparecer no Bluetooth, informe isso antes de continuar.</li></ol></section>
+<section><h2>2. Teste os botões</h2><p>Aperte <b>Iniciar teste</b>. Depois pressione A, B, X e Y, mova o joystick nas quatro direções e pressione o joystick no centro. Não digite senhas durante o teste.</p><div class="actions"><button id="start" class="primary">Iniciar teste</button><button id="stop" disabled>Parar</button><button id="copy" disabled>Copiar resultado</button></div><div id="status">Teste parado</div><p id="pads">Joystick: aguardando teste</p><div id="monitor" tabindex="0" aria-label="Área de teste do controle">Nenhum evento registrado.</div><p id="notice" role="status"></p><small>O resultado fica apenas nesta página. Envie-o ao ChatGPT ou mande um print.</small></section>
+</main><script>
+(function(){
+ 'use strict';
+ const $=id=>document.getElementById(id);let active=false,seq=0,events=[],frame=0,previous={},padNames={},lastMotion=0;
+ const monitor=$('monitor'),status=$('status');
+ function add(line){if(!active)return;seq++;events.push(seq+'. '+line);if(events.length>180)events.shift();monitor.textContent=events.join('\n');monitor.scrollTop=monitor.scrollHeight;$('copy').disabled=false}
+ function state(text,ok){status.textContent=text;status.className=ok?'ok':''}
+ function scan(){if(!active)return;let pads=[];try{pads=navigator.getGamepads?Array.from(navigator.getGamepads()).filter(Boolean):[]}catch(e){}
+  $('pads').textContent=pads.length?'Joystick: '+pads.map(p=>p.id+' ('+p.buttons.length+' botões, '+p.axes.length+' eixos)').join(' · '):'Joystick: não identificado'+(!navigator.getGamepads?' (navegador sem suporte)':'');
+  for(const p of pads){const k=p.index,prev=previous[k]||{buttons:[],axes:[]};if(!padNames[k]){padNames[k]=p.id;add('Joystick conectado: '+p.id)}
+   const buttons=Array.from(p.buttons,b=>b.pressed||b.value>0.65),axes=Array.from(p.axes,n=>n>0.6?1:n< -0.6?-1:0);
+   buttons.forEach((b,i)=>{if(b&&!prev.buttons[i])add('Joystick · botão '+i+' pressionado')});
+   axes.forEach((v,i)=>{if(v&&v!==prev.axes[i])add('Joystick · eixo '+i+' '+(v<0?'−':'+'))});
+   previous[k]={buttons,axes}}
+  frame=requestAnimationFrame(scan);
+ }
+ $('start').onclick=()=>{active=true;seq=0;events=[];previous={};padNames={};monitor.textContent='Aguardando sinais…';$('start').disabled=true;$('stop').disabled=false;$('copy').disabled=true;$('notice').textContent='';state('Teste ativo · pressione o controle',true);monitor.focus();cancelAnimationFrame(frame);scan()};
+ function stop(){if(!active)return;active=false;cancelAnimationFrame(frame);$('start').disabled=false;$('stop').disabled=true;$('copy').disabled=false;state(events.length?'Teste concluído · '+events.length+' evento(s)':'Teste concluído · nenhum botão detectado',events.length>0);if(!events.length)monitor.textContent='Nenhum evento detectado.'}
+ $('stop').onclick=stop;
+ // Capture only while the test is intentionally active and the monitor is focused.
+ window.addEventListener('keydown',e=>{if(!active||document.activeElement!==monitor||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();add('Teclado · '+e.code+' | '+e.key)});
+ monitor.addEventListener('wheel',e=>{if(!active)return;e.preventDefault();add('Mouse · rolagem '+(e.deltaY<0?'para cima':e.deltaY>0?'para baixo':e.deltaX<0?'esquerda':'direita'))},{passive:false});
+ monitor.addEventListener('mousedown',e=>{if(active)add('Mouse · botão '+e.button+' pressionado')});
+ monitor.addEventListener('mousemove',e=>{if(active&&Date.now()-lastMotion>900&&Math.abs(e.movementX||0)+Math.abs(e.movementY||0)>5){lastMotion=Date.now();add('Mouse · movimento '+(e.movementX||0)+', '+(e.movementY||0))}});
+ window.addEventListener('blur',()=>{if(active)stop()});
+ $('copy').onclick=async()=>{const report='IntubAR · teste de controle físico\n'+$('pads').textContent+'\n'+(events.length?events.join('\n'):'Nenhum evento detectado.');try{await navigator.clipboard.writeText(report);$('notice').textContent='Resultado copiado. Cole no ChatGPT.'}catch(e){const range=document.createRange();range.selectNodeContents(monitor);const s=window.getSelection();s.removeAllRanges();s.addRange(range);$('notice').textContent='Resultado selecionado. Use ⌘C para copiar.'}};
+})();
+</script></body></html>
