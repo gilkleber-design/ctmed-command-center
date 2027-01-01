@@ -1,13 +1,13 @@
 /* Separate device pairing for the continuous-recording mode. Host authenticated; QR guests use temporary capabilities only. */
 'use strict';
-const SIMPLE_ROLES=[['slides','Tablet','Tela auxiliar · slides'],['prompter','iPhone 1','Teleprompter · roteiro'],['remote','iPhone 2','Controle remoto']];
+const SIMPLE_ROLES=[['slides','Tablet','Tela auxiliar · slides'],['prompter','iPhone 1','Roteiro completo · aplicativo do teleprompter'],['remote','iPhone 2','Controle remoto']];
 const simpleSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 const simpleRoleOK=r=>SIMPLE_ROLES.some(x=>x[0]===r);
 const simpleTokenOK=t=>/^[0-9a-f]{64}$/.test(t||'');
 const simpleRPC=async(fn,action,r,role='',token='',data={})=>get(await db.rpc(fn,{p_action:action,p_room:r,p_role:role,p_token:token,p_payload:data}));
 const pairHost=(action,role='',token='',data={})=>simpleRPC('intubar_simple_host_v1',action,pairRoom,role,token,data);
 const pairGuest=(action,r,role,token,data={})=>simpleRPC('intubar_simple_guest_v1',action,r,role,token,data);
-let pairRoom=null,pairActive=false,pairBusy=false,pairTimer=null,pairEpoch=0,pairDevices=[],pairQrs=new Map(),pairAcks=new Map(),pairHandled=new Map(),pairError='',pairUntil=null,pairSlide=null,pairSlideKey='',pairSlideRefresh=0,pairSignBusy=false,pairWake=null;
+let pairRoom=null,pairActive=false,pairBusy=false,pairTimer=null,pairEpoch=0,pairDevices=[],pairQrs=new Map(),pairAcks=new Map(),pairHandled=new Map(),pairError='',pairUntil=null,pairSlide=null,pairSlideKey='',pairSlideRefresh=0,pairSignBusy=false,pairWake=null,pairScriptError='';
 const pairPrompter={paused:true,speed:32,reset:0};
 function pairSessionKey(){return 'ctmed-simple-pair-room:'+user.id+':'+lesson.id}
 function pairTextKey(s){return s.id+':'+s.version+':'+(s.asset?.id||'none')}
@@ -55,10 +55,14 @@ async function pairTick(epoch){
 }
 async function pairLoadQR(){if(window.qrcode)return;await new Promise((resolve,reject)=>{const s=el('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=()=>{for(const [role] of SIMPLE_ROLES){const area=$('pair-'+role)?.querySelector('.device-code');if(area)delete area.dataset.sig}resolve()};s.onerror=()=>reject(Error('Gerador de QR indisponível. Use o link individual.'));document.head.append(s)})}
 function pairURL(role,code){const u=new URL(location.href);u.search='?view=device';u.hash=new URLSearchParams({room:pairRoom,role,code}).toString();return u.href}
+async function pairSendScript(){
+ const p={title:lesson.title,marked:scriptText(true),clean:scriptText(false),scene_count:slides.length,filename:slug(lesson.title)+'-teleprompter.txt'};
+ const r=get(await db.rpc('intubar_simple_put_script_v1',{p_room:pairRoom,p_script:p}));if(!r.ok)throw Error(r.error);pairScriptError='';return r
+}
 async function pairIssue(role,replace=false){
  if(!pairActive)throw Error('Ative o pareamento primeiro.');
  const old=pairDevices.find(d=>d.role===role);if(replace&&old?.claimed&&!confirm('Gerar um novo QR revoga o acesso anterior deste dispositivo. Continuar?'))return;
- const code=simpleSecret(),r=await pairHost('issue',role,code);if(!r.ok)throw Error(r.error);pairQrs.set(role,{url:pairURL(role,code),expires:r.expires_at});pairDevices=pairDevices.filter(d=>d.role!==role);pairDraw();simplePairSync()
+ if(role==='prompter')await pairSendScript();const code=simpleSecret(),r=await pairHost('issue',role,code);if(!r.ok)throw Error(r.error);pairQrs.set(role,{url:pairURL(role,code),expires:r.expires_at});pairDevices=pairDevices.filter(d=>d.role!==role);pairDraw();simplePairSync()
 }
 async function pairEnable(generate=true){
  if(pairActive)return;let existing;try{existing=sessionStorage.getItem(pairSessionKey())}catch{}
@@ -66,13 +70,13 @@ async function pairEnable(generate=true){
  let r=await pairHost('open');if(!r.ok){pairRoom=crypto.randomUUID();r=await pairHost('open')}if(!r.ok)throw Error(r.error);
  try{sessionStorage.setItem(pairSessionKey(),pairRoom)}catch{}
  pairActive=true;pairUntil=r.expires_at;pairEpoch++;pairError='';pairDraw();simplePairSync();pairWakeLock();
- if(generate){try{await pairLoadQR()}catch(e){pairStatus(e.message,true)}for(const [role] of SIMPLE_ROLES)await pairIssue(role)}
+ if(generate){try{await pairLoadQR()}catch(e){pairStatus(e.message,true)}for(const [role] of SIMPLE_ROLES){try{await pairIssue(role)}catch(e){if(role==='prompter')pairScriptError='Roteiro não enviado. Gere novamente o QR do iPhone 1: '+e.message;else pairError=e.message;pairDraw()}}}else{try{await pairSendScript()}catch(e){pairScriptError='Roteiro não enviado. Gere novamente o QR do iPhone 1: '+e.message;pairDraw()}}
 }
-async function pairClose(){if(!pairActive||!confirm('Desconectar os três dispositivos? A gravação e suas marcações não serão interrompidas.'))return;const r=await pairHost('close');if(!r.ok)throw Error(r.error);pairActive=false;pairEpoch++;clearTimeout(pairTimer);pairQrs.clear();pairDevices=[];pairAcks.clear();pairHandled.clear();try{sessionStorage.removeItem(pairSessionKey())}catch{};pairDraw()}
+async function pairClose(){if(!pairActive||!confirm('Desconectar os três dispositivos? A gravação e suas marcações não serão interrompidas.'))return;const r=await pairHost('close');if(!r.ok)throw Error(r.error);pairActive=false;pairEpoch++;clearTimeout(pairTimer);pairQrs.clear();pairDevices=[];pairScriptError='';pairAcks.clear();pairHandled.clear();try{sessionStorage.removeItem(pairSessionKey())}catch{};pairDraw()}
 function pairDraw(){
  const wrap=$('pairCards');if(!wrap)return;
  const active=$('pairEnable'),close=$('pairClose');active.disabled=pairActive;close.disabled=!pairActive;
- pairStatus(pairError||(pairActive?'Pareamento ativo · expira '+new Date(pairUntil).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · mantenha esta janela visível':'Ative os QR Codes para conectar os três aparelhos sem login.'),!!pairError);
+ pairStatus(pairScriptError||pairError||(pairActive?'Pareamento ativo · expira '+new Date(pairUntil).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · mantenha esta janela visível':'Ative os QR Codes para conectar os três aparelhos sem login.'),!!(pairError||pairScriptError));
  for(const [role] of SIMPLE_ROLES){
    const card=$('pair-'+role);if(!card)continue;const d=pairDevices.find(x=>x.role===role),qr=pairQrs.get(role),qrValid=qr&&Date.parse(qr.expires)>now()&&!d?.claimed;
    const status=card.querySelector('.device-status'),area=card.querySelector('.device-code'),generate=card.querySelector('.device-generate'),revoke=card.querySelector('.device-revoke');
@@ -90,7 +94,7 @@ function pairDraw(){
 }
 function simplePairInit(){
  const root=$('pairingPanel');if(!root)return;
- root.innerHTML='<h2>Conectar dispositivos</h2><p class="muted">Abra a câmera de cada aparelho, leia seu QR Code e mantenha a página aberta. Login somente no Mac.</p><div class="actions"><button id="pairEnable" class="primary">Ativar 3 QR Codes</button><button id="pairClose" class="negative" disabled>Desconectar todos</button></div><p id="pairStatus" class="muted" role="status"></p><div class="device-grid" id="pairCards"></div><p class="muted"><kbd>→</kbd> próximo · <kbd>←</kbd> anterior · <kbd>R</kbd> repetir · <kbd>G</kbd> take bom. O teclado do Mac também continua funcionando.</p>';
+ root.innerHTML='<h2>Conectar dispositivos</h2><p class="muted">Leia cada QR Code com a câmera do aparelho. O iPhone 1 recebe o roteiro completo para copiar ou importar no aplicativo do teleprompter. Tablet e iPhone 2 mantêm o Studio aberto. Login somente no Mac.</p><div class="actions"><button id="pairEnable" class="primary">Ativar 3 QR Codes</button><button id="pairClose" class="negative" disabled>Desconectar todos</button></div><p id="pairStatus" class="muted" role="status"></p><div class="device-grid" id="pairCards"></div><p class="muted"><kbd>→</kbd> próximo · <kbd>←</kbd> anterior · <kbd>R</kbd> repetir · <kbd>G</kbd> take bom. O teclado do Mac também continua funcionando.</p>';
  for(const [role,name,desc] of SIMPLE_ROLES){const card=el('div',null,'device-card');card.id='pair-'+role;add(card,el('h3',name),el('small',desc),el('p','Aguardando','device-status'),el('div',null,'device-code'));const controls=el('div',null,'actions');button(controls,'Gerar QR',async()=>{try{await pairLoadQR()}catch{}await pairIssue(role,true)},'device-generate');button(controls,'Revogar',async()=>{if(!confirm('Desconectar este aparelho?'))return;const r=await pairHost('revoke',role);if(!r.ok)throw Error(r.error);pairQrs.delete(role);pairDevices=pairDevices.filter(x=>x.role!==role);pairDraw()},'device-revoke negative');card.append(controls);$('pairCards').append(card)}
  $('pairEnable').onclick=async()=>{try{await pairEnable(true)}catch(e){pairStatus(e.message,true)}};$('pairClose').onclick=async()=>{try{await pairClose()}catch(e){pairStatus(e.message,true)}};
  pairDraw();try{if(uuid.test(sessionStorage.getItem(pairSessionKey())||''))pairEnable(false).catch(e=>pairStatus(e.message,true))}catch{}
@@ -98,7 +102,7 @@ function simplePairInit(){
 }
 
 /* No authenticated user is needed in any of the three device pages. */
-let guestBase=null,guestContent=null,guestOnline=false,guestPending=null,guestStopped=false,guestRole='',guestRoom='',guestToken='',guestLast=0,guestSceneKey='',guestImageKey='',guestScrollKey='',guestFont=42,guestMirror=true,guestLastFrame=0,guestY=0;
+let guestFullScript=null,guestScriptLoading=false,guestBase=null,guestContent=null,guestOnline=false,guestPending=null,guestStopped=false,guestRole='',guestRoom='',guestToken='',guestLast=0,guestSceneKey='',guestImageKey='',guestScrollKey='',guestFont=42,guestMirror=true,guestLastFrame=0,guestY=0;
 function guestMessage(t,err=false){const n=$('guestMessage');if(n){n.textContent=t;n.classList.toggle('error',err)}}
 function guestStatus(){const n=$('guestStatus');if(n){n.textContent=guestOnline?'● Mac conectado':'● Mac desconectado · aguardando';n.classList.toggle('online',guestOnline)}}
 function guestWake(){pairWakeLock()}
@@ -109,20 +113,54 @@ function guestBuild(role){
    app.innerHTML='<div class="guest-head"><div><strong id="guestTitle">Slides</strong><small id="guestPosition"></small></div><div class="actions"><span id="guestStatus"></span><button id="guestFull">Tela cheia</button></div></div><p id="guestMessage" class="guest-message"></p><div class="guest-slide" id="guestSlide"><p>Aguardando slide do Mac…</p></div><div id="guestSlideStatus" class="guest-foot"></div>';
    $('guestFull').onclick=guestFullscreen;
  }else if(role==='prompter'){
-   app.innerHTML='<div class="guest-head"><div><strong>Teleprompter</strong><small id="guestPosition"></small></div><span id="guestStatus"></span></div><p id="guestMessage" class="guest-message"></p><div id="guestScroll" class="guest-scroll"><div id="guestScript" class="guest-script"><p id="guestCueStart" class="guest-cue"></p><div id="guestNarration">Aguardando texto do Mac…</div><p id="guestCueEnd" class="guest-cue"></p></div></div><div class="guest-prompter-bar"><button id="guestMirror">Espelho ✓</button><button id="guestFontDown">A−</button><button id="guestFontUp">A+</button><button id="guestFull">Tela cheia</button><span id="guestScrollStatus"></span></div>';
+   app.innerHTML='<div class="guest-head"><div><strong>Roteiro do teleprompter</strong><small id="guestPosition"></small></div><span id="guestStatus"></span></div><p id="guestMessage" class="guest-message"></p><section id="guestTransfer" class="guest-transfer"><div class="transfer-intro"><h1 id="guestScriptTitle">Preparando roteiro…</h1><p id="guestScriptInfo" class="muted">Recebendo a fala completa da aula, com as marcações de cena.</p></div><label for="guestFormat">Formato do roteiro</label><select class="select" id="guestFormat"><option value="marked">Com marcações de troca de slide</option><option value="clean">Somente o texto da fala</option></select><div class="transfer-actions"><button id="guestCopy" class="primary" disabled>Copiar roteiro completo</button><button id="guestShare" disabled>Compartilhar TXT</button><button id="guestDownload" disabled>Baixar TXT</button></div><p class="muted">Copie o roteiro, abra o aplicativo do seu teleprompter e cole no campo de texto. Use o controle físico do aplicativo para a rolagem. Nas marcas de troca, avance o slide pelo iPhone 2.</p><label for="guestScriptPreview">Roteiro completo</label><textarea id="guestScriptPreview" readonly aria-label="Roteiro completo"></textarea><div class="actions"><button id="guestRefreshScript">Atualizar roteiro do Mac</button><button id="guestUseWeb">Usar teleprompter no navegador</button></div></section><section id="guestWebPrompt" class="guest-web-prompt hide"><div id="guestScroll" class="guest-scroll"><div id="guestScript" class="guest-script"><p id="guestCueStart" class="guest-cue"></p><div id="guestNarration">Aguardando texto do Mac…</div><p id="guestCueEnd" class="guest-cue"></p></div></div><div class="guest-prompter-bar"><button id="guestReturnTransfer">Voltar ao roteiro</button><button id="guestMirror">Espelho ✓</button><button id="guestFontDown">A−</button><button id="guestFontUp">A+</button><button id="guestFull">Tela cheia</button><span id="guestScrollStatus"></span></div></section>';
    const script=$('guestScript');script.style.transform='scaleX(-1)';script.style.fontSize=guestFont+'px';
+   $('guestFormat').onchange=guestScriptPaint;
+   $('guestCopy').onclick=guestCopyFull;
+   $('guestShare').onclick=guestShareFull;
+   $('guestDownload').onclick=guestDownloadFull;
+   $('guestRefreshScript').onclick=guestLoadFullScript;
+   $('guestUseWeb').onclick=()=>{$('guestTransfer').classList.add('hide');$('guestWebPrompt').classList.remove('hide');guestY=0;$('guestScroll').scrollTop=0;guestWake()};
+   $('guestReturnTransfer').onclick=()=>{$('guestWebPrompt').classList.add('hide');$('guestTransfer').classList.remove('hide')};
    $('guestMirror').onclick=()=>{guestMirror=!guestMirror;script.style.transform=guestMirror?'scaleX(-1)':'none';$('guestMirror').textContent=guestMirror?'Espelho ✓':'Espelho';guestWake()};
    $('guestFontDown').onclick=()=>{guestFont=Math.max(22,guestFont-4);script.style.fontSize=guestFont+'px';guestWake()};
    $('guestFontUp').onclick=()=>{guestFont=Math.min(100,guestFont+4);script.style.fontSize=guestFont+'px';guestWake()};
    $('guestFull').onclick=guestFullscreen;
    const pane=$('guestScroll');pane.addEventListener('scroll',()=>{if(!guestOnline||guestContent?.scroll?.paused)guestY=pane.scrollTop},{passive:true});
-   function frame(t){const sc=guestContent?.scroll;if(guestOnline&&sc&&!sc.paused&&guestLastFrame){const dt=Math.min(100,t-guestLastFrame)/1000;guestY=Math.min(pane.scrollHeight-pane.clientHeight,Math.max(0,guestY+sc.speed*dt));pane.scrollTop=guestY}guestLastFrame=t;requestAnimationFrame(frame)}requestAnimationFrame(frame)
+   function frame(t){const sc=guestContent?.scroll;if(!$('guestWebPrompt').classList.contains('hide')&&guestOnline&&sc&&!sc.paused&&guestLastFrame){const dt=Math.min(100,t-guestLastFrame)/1000;guestY=Math.min(pane.scrollHeight-pane.clientHeight,Math.max(0,guestY+sc.speed*dt));pane.scrollTop=guestY}guestLastFrame=t;requestAnimationFrame(frame)}requestAnimationFrame(frame)
  }else{
-   app.innerHTML='<div class="guest-remote-wrap"><div class="panel"><div class="inline"><h1 style="margin:0">Controle remoto</h1><span id="guestStatus"></span></div><p id="guestMessage" class="guest-message"></p><div class="guest-clock" id="guestClock">00:00:00</div><strong id="guestPosition">Aguardando Mac…</strong><p id="guestTitle"></p><p id="guestAttempt" class="muted"></p></div><div class="panel"><h2>Slides e takes</h2><div class="controls"><button data-cmd="prev">← Anterior</button><button data-cmd="next" class="primary">Próximo →</button><button data-cmd="repeat" class="negative">↻ Repetir / erro</button><button data-cmd="good" class="positive">✓ Take bom</button></div></div><div class="panel"><h2>Teleprompter</h2><div class="controls"><button data-cmd="prompter_toggle" class="primary">▶ Rolar</button><button data-cmd="prompter_reset">↻ Reiniciar texto</button><button data-cmd="prompter_slower">− Velocidade</button><button data-cmd="prompter_faster">+ Velocidade</button></div><p id="guestScrollStatus" class="muted"></p></div><button id="guestWake">Manter tela ligada</button><p class="muted">A câmera é iniciada e encerrada no Mac. Os comandos são confirmados pelo Studio.</p></div>';
+   app.innerHTML='<div class="guest-remote-wrap"><div class="panel"><div class="inline"><h1 style="margin:0">Controle remoto</h1><span id="guestStatus"></span></div><p id="guestMessage" class="guest-message"></p><div class="guest-clock" id="guestClock">00:00:00</div><strong id="guestPosition">Aguardando Mac…</strong><p id="guestTitle"></p><p id="guestAttempt" class="muted"></p></div><div class="panel"><h2>Slides e takes</h2><div class="controls"><button data-cmd="prev">← Anterior</button><button data-cmd="next" class="primary">Próximo →</button><button data-cmd="repeat" class="negative">↻ Repetir / erro</button><button data-cmd="good" class="positive">✓ Take bom</button></div></div><details class="panel"><summary>Teleprompter no navegador (opcional)</summary><p class="muted">Estes comandos não controlam o aplicativo externo. Use o controle físico do teleprompter para o app.</p><div class="controls"><button data-cmd="prompter_toggle" class="primary">▶ Rolar</button><button data-cmd="prompter_reset">↻ Reiniciar texto</button><button data-cmd="prompter_slower">− Velocidade</button><button data-cmd="prompter_faster">+ Velocidade</button></div><p id="guestScrollStatus" class="muted"></p></details><button id="guestWake">Manter tela ligada</button><p class="muted">A câmera é iniciada e encerrada no Mac. Os comandos são confirmados pelo Studio.</p></div>';
    for(const b of app.querySelectorAll('[data-cmd]'))b.onclick=()=>guestSend(b.dataset.cmd);
    $('guestWake').onclick=guestWake;setInterval(()=>{if(guestBase)$('guestClock').textContent=clock(guestBase.started_at_ms?(guestBase.ended_at_ms||now())-guestBase.started_at_ms:0)},250)
  }
  guestStatus();guestDraw();guestWake();addEventListener('visibilitychange',()=>{if(!document.hidden)guestWake()})
+}
+function guestScriptSelected(){return guestFullScript?guestFullScript[$('guestFormat')?.value==='clean'?'clean':'marked']||'':''}
+function guestScriptFilename(){return $('guestFormat')?.value==='clean'?slug(guestFullScript?.title)+'-fala-integral.txt':guestFullScript?.filename||slug(guestFullScript?.title)+'-teleprompter.txt'}
+function guestScriptPaint(){
+ if(!$('guestScriptPreview'))return;const text=guestScriptSelected(),ready=!!text;
+ $('guestScriptTitle').textContent=guestFullScript?.title||'Preparando roteiro…';
+ $('guestScriptInfo').textContent=guestFullScript?guestFullScript.scene_count+' cenas · '+text.trim().split(/\s+/).filter(Boolean).length+' palavras · pronto para importar':'Recebendo o roteiro da aula.';
+ $('guestScriptPreview').value=text;for(const id of ['guestCopy','guestShare','guestDownload'])$(id).disabled=!ready;
+}
+async function guestLoadFullScript(){
+ if(guestScriptLoading||guestRole!=='prompter')return;guestScriptLoading=true;const b=$('guestRefreshScript');if(b)b.disabled=true;
+ try{const r=get(await db.rpc('intubar_simple_get_script_v1',{p_room:guestRoom,p_token:guestToken}));if(!r.ok)throw Error(r.error);guestFullScript=r.script;guestScriptPaint();guestMessage('Roteiro completo recebido. Você já pode copiar ou importar.')}
+ catch(e){guestMessage(e.message+' · Toque em Atualizar roteiro para tentar novamente.',true)}
+ finally{guestScriptLoading=false;if(b)b.disabled=false}
+}
+async function guestCopyFull(){
+ const t=guestScriptSelected();if(!t)return;
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(t);guestMessage('Roteiro copiado. Abra o aplicativo do teleprompter e cole o texto.');return}}catch{}
+ const a=$('guestScriptPreview');a.focus();a.select();a.setSelectionRange(0,t.length);
+ try{if(document.execCommand('copy')){guestMessage('Roteiro copiado. Abra o aplicativo e cole.');return}}catch{}
+ guestMessage('Texto selecionado. Use o comando Copiar do iPhone e cole no aplicativo.')
+}
+function guestDownloadFull(){const t=guestScriptSelected();if(!t)return;exportFile(guestScriptFilename(),t);guestMessage('Arquivo TXT preparado. Abra no aplicativo ou em Arquivos.')}
+async function guestShareFull(){
+ const t=guestScriptSelected();if(!t)return;const filename=guestScriptFilename(),file=new File([t],filename,{type:'text/plain'});
+ try{if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:guestFullScript.title});guestMessage('Compartilhamento concluído.');return}if(navigator.share){await navigator.share({title:guestFullScript.title,text:t});guestMessage('Compartilhamento concluído.');return}}catch(e){if(e.name==='AbortError')return}
+ guestDownloadFull()
 }
 function guestDraw(){
  guestStatus();const b=guestBase,c=guestContent;
@@ -166,5 +204,5 @@ async function simpleGuestBoot(){
  if(code){if(!simpleTokenOK(code))throw Error('QR inválido. Gere outro no Mac.');const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code))),b=>b.toString(16).padStart(2,'0')).join('');if(saved.fingerprint!==fingerprint||!simpleTokenOK(guestToken))guestToken=simpleSecret();try{sessionStorage.setItem(k,JSON.stringify({token:guestToken,fingerprint}))}catch{}
    const r=await pairGuest('claim',guestRoom,guestRole,guestToken,{code});if(!r.ok)throw Error(r.error);const u=new URL(location.href);u.hash=new URLSearchParams({room:guestRoom,role:guestRole}).toString();history.replaceState(null,'',u.href)
  }else if(!simpleTokenOK(guestToken))throw Error('Leia um novo QR Code no Mac.');
- guestBuild(guestRole);guestPoll()
+ guestBuild(guestRole);if(guestRole==='prompter')guestLoadFullScript();guestPoll()
 }
