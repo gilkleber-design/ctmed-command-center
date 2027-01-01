@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>intubAR · iPad</title>
+<style>
+*{box-sizing:border-box;-webkit-box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#080f19;color:#fff;font:18px Arial,Helvetica,sans-serif}button,input{font:inherit}button{cursor:pointer;border:0;color:#102031;background:#ffab63;padding:12px 18px;border-radius:7px;font-weight:bold}button:disabled{opacity:.5}#pair{max-width:500px;margin:0 auto;padding:35px 24px;text-align:center}h1{font-size:28px;margin:12px 0}p{line-height:1.45}label{display:block;margin:24px 0 10px}input{display:block;border:2px solid #40617d;background:#17283b;color:white;border-radius:7px;width:100%;padding:15px 6px;text-align:center;font-size:30px;font-family:monospace;text-transform:uppercase;letter-spacing:3px}#connect{display:block;width:100%;margin:12px 0 0;min-height:56px}.muted{color:#b7c9dc;font-size:15px}#message{color:#ffc98a;min-height:24px}#viewer{display:none;position:absolute;top:0;right:0;bottom:0;left:0}#bar{height:55px;padding:9px 12px;background:#152536;overflow:hidden}#bar button{float:right;padding:8px 13px;font-size:15px;margin-left:6px}#where{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:20px;font-size:15px}#status{font-size:12px;color:#8be2ab}#screen{position:absolute;top:55px;right:0;bottom:0;left:0;text-align:center;background:#030609}#picture{position:absolute;top:0;right:0;bottom:0;left:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;display:none}#fallback{position:absolute;top:38%;left:8%;right:8%;font-size:20px;line-height:1.4;color:#dce5ef}#fallback strong{display:block;font-size:27px;margin-bottom:10px}#viewMessage{position:absolute;bottom:5px;left:0;right:0;color:#ffc98a;background:#142030;font-size:14px;padding:7px;display:none}.full #bar{display:none}.full #screen{top:0}noscript{display:block;color:#ffc98a;padding:16px;text-align:center}
+</style>
+</head>
+<body>
+<div id="pair">
+ <p class="muted">CT-MED · INTUBAR</p>
+ <h1>Conectar iPad</h1>
+ <p>Digite o código exibido no cartão <b>Tablet</b> do Studio no Mac.</p>
+ <form id="form"><label for="code">Código de pareamento</label><input id="code" name="code" maxlength="12" placeholder="XXXXX-XXXXX" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" type="text"><button id="connect" type="submit">Conectar</button></form>
+ <p id="message" role="status"></p><p class="muted">Sem login. O código expira em 5 minutos.</p>
+</div>
+<div id="viewer">
+ <div id="bar"><button id="leave">Sair</button><button id="full">Tela cheia</button><span id="where">Slide</span><span id="status">Conectando…</span></div>
+ <div id="screen"><div id="fallback"><strong id="slideTitle">Aguardando slide</strong><span id="slideText">Deixe o Studio aberto no Mac.</span></div><img id="picture" alt="Slide atual"><div id="viewMessage"></div></div>
+</div>
+<noscript>Ative o JavaScript nas configurações do Safari para conectar ao Studio.</noscript>
+<script>
+(function(){
+ 'use strict';
+ var api="https://qnnmtddemvotijiudisn.supabase.co",key="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFubm10ZGRlbXZvdGlqaXVkaXNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NDU0NjYsImV4cCI6MjEwNzAyMTQ2Nn0.Hxdf6ArFn86BTcky-yBl0pJDv6kW38TEQ7KmK98tv9Q";
+ var $=function(id){return document.getElementById(id);};
+ var storageKey='ctmed-legacy-ipad-v1',grant=null,generation=0,timer=null,have='',scene='',loading='',full=false;
+ function words(id,t){$(id).textContent=t||'';}
+ function message(t){words('message',t);}
+ function notice(t){words('viewMessage',t);$('viewMessage').style.display=t?'block':'none';}
+ function save(){try{if(grant)sessionStorage.setItem(storageKey,JSON.stringify(grant));else sessionStorage.removeItem(storageKey);}catch(e){}}
+ function rpc(name,payload,cb){
+  var x=new XMLHttpRequest(),done=false;function end(e,r){if(done)return;done=true;cb(e,r);}
+  try{x.open('POST',api+'/rest/v1/rpc/'+name,true);x.setRequestHeader('apikey',key);x.setRequestHeader('Authorization','Bearer '+key);x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('Accept','application/json');
+   x.onreadystatechange=function(){if(x.readyState!==4)return;if(x.status<200||x.status>=300){end('Falha de conexão ('+x.status+').');return;}try{end(null,JSON.parse(x.responseText));}catch(e){end('Resposta indisponível.');}};
+   x.onerror=function(){end('Sem conexão. Confira o Wi-Fi.');};x.ontimeout=function(){end('Conexão demorou.');};try{x.timeout=12000;}catch(e){}
+   x.send(JSON.stringify(payload));
+  }catch(e){end('Não foi possível conectar. Confira o Wi-Fi e a data do iPad.');}
+ }
+ function setFull(v){full=v;$('viewer').className=v?'full':'';}
+ function reset(t){generation++;clearTimeout(timer);grant=null;save();have='';scene='';loading='';$('picture').style.display='none';$('picture').removeAttribute('src');$('fallback').style.display='block';$('viewer').style.display='none';$('pair').style.display='block';$('connect').disabled=false;setFull(false);message(t||'');}
+ function show(){generation++;have='';scene='';loading='';$('pair').style.display='none';$('viewer').style.display='block';words('status','Conectando…');notice('');poll(generation);}
+ function display(data,g){
+  var b=data.state&&data.state.base,c=data.state&&data.state.content;
+  words('status',data.online?'Mac conectado':'Mac desconectado');notice(data.online?'':'Mac desconectado. Aguardando reconexão…');
+  if(!b||!c)return;
+  words('where','Cena '+(Number(b.index)+1)+' / '+b.count+' · '+(c.code||''));
+  var current=c.legacy_key||b.scene_id||'';
+  if(scene!==current){scene=current;have='';loading='';$('picture').style.display='none';$('picture').removeAttribute('src');$('fallback').style.display='block';}
+  words('slideTitle',c.title||'Slide');words('slideText',c.subtitle||(!c.url?'Sem render disponível.':'Preparando imagem compatível…'));
+  if(data.jpeg&&data.jpeg_key===current&&loading!==current&&have!==current){
+   loading=current;var im=new Image();
+   im.onload=function(){if(g!==generation||scene!==current)return;have=current;loading='';$('picture').src=im.src;$('picture').style.display='block';$('fallback').style.display='none';};
+   im.onerror=function(){if(g!==generation||scene!==current)return;loading='';words('slideText','Imagem indisponível. Tentando novamente…');};
+   im.src=data.jpeg;
+  }
+ }
+ function poll(g){
+  if(!grant||g!==generation)return;
+  rpc('intubar_simple_poll_legacy_slide_v1',{p_room:grant.room,p_token:grant.token,p_have:have},function(err,r){
+   if(g!==generation)return;
+   if(err){words('status','Sem conexão');notice(err+' Tentando novamente…');timer=setTimeout(function(){poll(g);},1800);return;}
+   if(!r||!r.ok){reset(r&&r.error?'Pareamento encerrado. Gere um novo código no Mac.':'Pareamento indisponível.');return;}
+   display(r,g);timer=setTimeout(function(){poll(g);},1000);
+  });
+ }
+ $('form').onsubmit=function(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  var code=$('code').value.toUpperCase().replace(/[\s-]/g,'');
+  if(!/^[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{10}$/.test(code)){message('Digite os 10 caracteres exibidos no Mac.');return false;}
+  $('connect').disabled=true;message('Conectando…');
+  rpc('intubar_simple_slide_claim_v1',{p_code:code},function(err,r){
+   $('connect').disabled=false;
+   if(err||!r||!r.ok){message(err||(r&&r.error)||'Código indisponível.');return;}
+   grant={room:r.room,token:r.token};save();$('code').value='';show();
+  });return false;
+ };
+ $('full').onclick=function(){setFull(true);};
+ $('screen').onclick=function(){if(full)setFull(false);};
+ $('leave').onclick=function(){if(confirm('Sair da tela de slides? Será necessário um novo código para conectar.'))reset('Digite um novo código do Mac.');};
+ try{grant=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch(e){}
+ if(grant&&/^[0-9a-f]{64}$/.test(grant.token||'')&&/^[0-9a-f-]{36}$/.test(grant.room||''))show();else grant=null;
+}());
+</script>
+</body></html>

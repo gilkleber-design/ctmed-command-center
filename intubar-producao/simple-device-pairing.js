@@ -2,6 +2,9 @@
 'use strict';
 const SIMPLE_ROLES=[['slides','Tablet','Tela auxiliar · slides'],['prompter','iPhone 1','Roteiro completo · aplicativo do teleprompter'],['remote','iPhone 2','Controle remoto']];
 const simpleSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+// 50-bit, single-use code for the read-only slide viewer; the QR uses the same underlying ticket.
+function simpleSlideCode(){const a='0123456789ABCDEFGHJKMNPQRSTVWXYZ';return Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>a[b&31]).join('')}
+async function simpleSlideSecret(code){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ctmed-slide-code-v1:'+code))),b=>b.toString(16).padStart(2,'0')).join('')}
 const simpleRoleOK=r=>SIMPLE_ROLES.some(x=>x[0]===r);
 const simpleTokenOK=t=>/^[0-9a-f]{64}$/.test(t||'');
 const simpleRPC=async(fn,action,r,role='',token='',data={})=>get(await db.rpc(fn,{p_action:action,p_room:r,p_role:role,p_token:token,p_payload:data}));
@@ -9,6 +12,28 @@ const pairHost=(action,role='',token='',data={})=>simpleRPC('intubar_simple_host
 const pairGuest=(action,r,role,token,data={})=>simpleRPC('intubar_simple_guest_v1',action,r,role,token,data);
 let pairRoom=null,pairActive=false,pairBusy=false,pairTimer=null,pairEpoch=0,pairDevices=[],pairQrs=new Map(),pairAcks=new Map(),pairHandled=new Map(),pairError='',pairUntil=null,pairSlide=null,pairSlideKey='',pairSlideRefresh=0,pairSignBusy=false,pairWake=null,pairScriptError='';
 const pairPrompter={paused:true,speed:32,reset:0};
+let pairLegacySent='',pairLegacyBusy=false,pairLegacyRetry=0,pairLegacyWanted='';
+async function pairLegacyRefresh(){
+ if(!pairActive||!pairDevices.some(d=>d.role==='slides'&&d.claimed)||!pairSlide?.url)return;
+ const key=pairSlideKey,rid=pairRoom,wanted=rid+'|'+key,src=pairSlide.url,asset=slides[index]?.asset;
+ if(wanted!==pairLegacyWanted){pairLegacyWanted=wanted;pairLegacyRetry=0}
+ if(pairLegacySent===wanted||pairLegacyBusy||now()<pairLegacyRetry)return;
+ pairLegacyBusy=true;
+ let objectUrl=null;
+ try{
+   // Use authenticated storage download when possible, avoiding cross-origin canvas restrictions.
+   if(asset?.storage_path){const response=await db.storage.from('intubar-studio-private').download(asset.storage_path);if(!response.error&&response.data)objectUrl=URL.createObjectURL(response.data)}
+   const image=await new Promise((resolve,reject)=>{const im=new Image(),t=setTimeout(()=>reject(Error('tempo de conversão excedido')),12000);im.crossOrigin='anonymous';im.onload=()=>{clearTimeout(t);resolve(im)};im.onerror=()=>{clearTimeout(t);reject(Error('imagem indisponível'))};im.src=objectUrl||src});
+   if(!pairActive||pairRoom!==rid||pairSlideKey!==key)return;
+   const canvas=document.createElement('canvas');let scale=Math.min(1,1440/Math.max(image.naturalWidth,image.naturalHeight)),jpeg='';
+   for(let n=0;n<5;n++){canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);jpeg=canvas.toDataURL('image/jpeg',0.82);if(jpeg.length<=650000)break;scale*=0.78}
+   if(!jpeg.startsWith('data:image/jpeg;base64,')||jpeg.length>650000)throw Error('imagem grande demais');
+   if(!pairActive||pairRoom!==rid||pairSlideKey!==key)return;
+   const result=get(await db.rpc('intubar_simple_put_legacy_slide_v1',{p_room:rid,p_key:key,p_jpeg:jpeg}));if(!result.ok)throw Error('sessão expirada');
+   pairLegacySent=wanted;
+ }catch(e){console.warn('Prévia JPEG do iPad: '+e.message);pairLegacyRetry=now()+8500}
+ finally{if(objectUrl)URL.revokeObjectURL(objectUrl);pairLegacyBusy=false}
+}
 function pairSessionKey(){return 'ctmed-simple-pair-room:'+user.id+':'+lesson.id}
 function pairTextKey(s){return s.id+':'+s.version+':'+(s.asset?.id||'none')}
 async function pairWakeLock(){try{if(navigator.wakeLock&&!document.hidden&&(!pairWake||pairWake.released))pairWake=await navigator.wakeLock.request('screen')}catch{}}
@@ -26,7 +51,7 @@ function pairRefreshSlide(){
 }
 function pairState(){
  const s=slides[index],base={...state(),take_good:session?.current_outcome==='approved',scene_id:s?.id||null},p={...pairPrompter};const a=s?.asset;
- return {base,slides:{title:s?.title||'',subtitle:s?.subtitle||'',code:s?.code||'',url:pairSlide?.url||null,render_status:a?(a.approved?'Aprovado':'Candidato · revisão pendente'):'Sem render atual'},prompter:{title:s?.title||'',code:s?.code||'',narration:s?.narration||'',cue_start:'[CENA '+(index+1)+'/'+slides.length+' · '+(s?.code||'')+' — NÃO LER]',cue_end:index===slides.length-1?'[PAUSA · FIM DA AULA]':'[PAUSA · AVANCE O SLIDE]',scroll:p},remote:{title:s?.title||'',code:s?.code||'',scroll:p}}
+ return {base,slides:{title:s?.title||'',subtitle:s?.subtitle||'',code:s?.code||'',url:pairSlide?.url||null,legacy_key:pairSlideKey,render_status:a?(a.approved?'Aprovado':'Candidato · revisão pendente'):'Sem render atual'},prompter:{title:s?.title||'',code:s?.code||'',narration:s?.narration||'',cue_start:'[CENA '+(index+1)+'/'+slides.length+' · '+(s?.code||'')+' — NÃO LER]',cue_end:index===slides.length-1?'[PAUSA · FIM DA AULA]':'[PAUSA · AVANCE O SLIDE]',scroll:p},remote:{title:s?.title||'',code:s?.code||'',scroll:p}}
 }
 function pairCommand(c){
  if(c.controller_id!==controllerId||c.version!==version)return false;
@@ -46,7 +71,7 @@ async function pairTick(epoch){
    pairRefreshSlide();const acks=[...pairAcks].map(([id,ok])=>({id,ok}));const r=await pairHost('tick','','',{state:pairState(),acks});
    if(epoch!==pairEpoch)return;
    if(!r.ok){pairActive=false;pairError=r.error;pairDraw();return}
-   pairUntil=r.expires_at;pairDevices=r.devices||[];pairError='';acks.forEach(a=>pairAcks.delete(a.id));
+   pairUntil=r.expires_at;pairDevices=r.devices||[];pairError='';pairLegacyRefresh();acks.forEach(a=>pairAcks.delete(a.id));
    for(const c of r.commands||[]){if(!pairHandled.has(c.id)){let ok=false;try{ok=pairCommand(c)}catch(e){console.warn('Comando não aplicado',e.message)}pairHandled.set(c.id,ok)}pairAcks.set(c.id,pairHandled.get(c.id))}
    if(pairHandled.size>200)pairHandled.delete(pairHandled.keys().next().value);
    pairDraw()
@@ -62,7 +87,7 @@ async function pairSendScript(){
 async function pairIssue(role,replace=false){
  if(!pairActive)throw Error('Ative o pareamento primeiro.');
  const old=pairDevices.find(d=>d.role===role);if(replace&&old?.claimed&&!confirm('Gerar um novo QR revoga o acesso anterior deste dispositivo. Continuar?'))return;
- if(role==='prompter')await pairSendScript();const code=simpleSecret(),r=await pairHost('issue',role,code);if(!r.ok)throw Error(r.error);pairQrs.set(role,{url:pairURL(role,code),expires:r.expires_at});pairDevices=pairDevices.filter(d=>d.role!==role);pairDraw();simplePairSync()
+ if(role==='prompter')await pairSendScript();const manual=role==='slides'?simpleSlideCode():null,code=manual?await simpleSlideSecret(manual):simpleSecret(),r=await pairHost('issue',role,code);if(!r.ok)throw Error(r.error);pairQrs.set(role,{url:pairURL(role,code),expires:r.expires_at,manual});pairDevices=pairDevices.filter(d=>d.role!==role);pairDraw();simplePairSync()
 }
 async function pairEnable(generate=true){
  if(pairActive)return;let existing;try{existing=sessionStorage.getItem(pairSessionKey())}catch{}
@@ -80,12 +105,13 @@ function pairDraw(){
  for(const [role] of SIMPLE_ROLES){
    const card=$('pair-'+role);if(!card)continue;const d=pairDevices.find(x=>x.role===role),qr=pairQrs.get(role),qrValid=qr&&Date.parse(qr.expires)>now()&&!d?.claimed;
    const status=card.querySelector('.device-status'),area=card.querySelector('.device-code'),generate=card.querySelector('.device-generate'),revoke=card.querySelector('.device-revoke');
-   status.textContent=d?.online?'● Conectado':d?.claimed?'Conectado anteriormente · aguardando rede':qrValid?'Escaneie com a câmera':'Aguardando pareamento';
+   status.textContent=d?.online?'● Conectado':d?.claimed?'Conectado anteriormente · aguardando rede':qrValid?(role==='slides'?'QR ou código manual':'Escaneie com a câmera'):'Aguardando pareamento';
    status.className='device-status '+(d?.online?'ok':'');
-   generate.disabled=!pairActive;generate.textContent=d?.claimed?'Novo QR / substituir':qrValid?'Renovar QR':'Gerar QR';
+   generate.disabled=!pairActive;generate.textContent=role==='slides'?(d?.claimed?'Novo código / substituir':qrValid?'Renovar código':'Gerar código'):(d?.claimed?'Novo QR / substituir':qrValid?'Renovar QR':'Gerar QR');
    revoke.disabled=!pairActive||(!d&&!qrValid);
    const sig=qrValid?qr.url:(d?.claimed?'claimed':'none');
    if(area.dataset.sig!==sig){area.dataset.sig=sig;area.replaceChildren();if(qrValid){
+     if(role==='slides'&&qr.manual){const box=el('div',null,'manual-pair');box.append(el('strong','iPad antigo? Digite:'),el('a','studio.ctmedacademy.com.br/ipad/'));box.lastChild.href='/ipad/';box.lastChild.target='_blank';box.lastChild.rel='noopener';box.append(el('div',qr.manual.slice(0,5)+'-'+qr.manual.slice(5),'manual-pin'),el('small','Código de uso único · 5 minutos'));area.append(box)}
      if(window.qrcode){const q=window.qrcode(0,'M');q.addData(qr.url);q.make();const qrbox=el('div',null,'qr-box');qrbox.innerHTML=q.createSvgTag({cellSize:5,margin:4,scalable:true});area.append(qrbox)}
      else area.append(el('p','QR indisponível. Copie o link individual.','muted'));
      button(area,'Copiar link',()=>copyText(qr.url));area.append(el('small','QR válido por 5 minutos e de uso único.'));
@@ -94,7 +120,7 @@ function pairDraw(){
 }
 function simplePairInit(){
  const root=$('pairingPanel');if(!root)return;
- root.innerHTML='<h2>Conectar dispositivos</h2><p class="muted">Leia cada QR Code com a câmera do aparelho. O iPhone 1 recebe o roteiro completo para copiar ou importar no aplicativo do teleprompter. Tablet e iPhone 2 mantêm o Studio aberto. Login somente no Mac.</p><div class="actions"><button id="pairEnable" class="primary">Ativar 3 QR Codes</button><button id="pairClose" class="negative" disabled>Desconectar todos</button></div><p id="pairStatus" class="muted" role="status"></p><div class="device-grid" id="pairCards"></div><p class="muted"><kbd>→</kbd> próximo · <kbd>←</kbd> anterior · <kbd>R</kbd> repetir · <kbd>G</kbd> take bom. O teclado do Mac também continua funcionando.</p>';
+ root.innerHTML='<h2>Conectar dispositivos</h2><p class="muted">Leia cada QR Code com a câmera do aparelho. No iPad antigo, use o endereço curto e o código manual exibidos no cartão Tablet. O iPhone 1 recebe o roteiro completo para copiar ou importar no aplicativo do teleprompter. Tablet e iPhone 2 mantêm o Studio aberto. Login somente no Mac.</p><div class="actions"><button id="pairEnable" class="primary">Ativar QR Codes e código do iPad</button><button id="pairClose" class="negative" disabled>Desconectar todos</button></div><p id="pairStatus" class="muted" role="status"></p><div class="device-grid" id="pairCards"></div><p class="muted"><kbd>→</kbd> próximo · <kbd>←</kbd> anterior · <kbd>R</kbd> repetir · <kbd>G</kbd> take bom. O teclado do Mac também continua funcionando.</p>';
  for(const [role,name,desc] of SIMPLE_ROLES){const card=el('div',null,'device-card');card.id='pair-'+role;add(card,el('h3',name),el('small',desc),el('p','Aguardando','device-status'),el('div',null,'device-code'));const controls=el('div',null,'actions');button(controls,'Gerar QR',async()=>{try{await pairLoadQR()}catch{}await pairIssue(role,true)},'device-generate');button(controls,'Revogar',async()=>{if(!confirm('Desconectar este aparelho?'))return;const r=await pairHost('revoke',role);if(!r.ok)throw Error(r.error);pairQrs.delete(role);pairDevices=pairDevices.filter(x=>x.role!==role);pairDraw()},'device-revoke negative');card.append(controls);$('pairCards').append(card)}
  $('pairEnable').onclick=async()=>{try{await pairEnable(true)}catch(e){pairStatus(e.message,true)}};$('pairClose').onclick=async()=>{try{await pairClose()}catch(e){pairStatus(e.message,true)}};
  pairDraw();try{if(uuid.test(sessionStorage.getItem(pairSessionKey())||''))pairEnable(false).catch(e=>pairStatus(e.message,true))}catch{}
